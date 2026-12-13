@@ -112,6 +112,26 @@ void main() {
     expect(db.settings.language, 'en');
   });
 
+  test(
+    'settings saved by earlier builds (with alarm keys) still load',
+    () async {
+      await Hive.box<String>(AppDatabase.kvBoxName).put(
+        'settings',
+        jsonEncode({
+          'unit': 'lb',
+          'language': 'en',
+          'defaultRestSec': 120,
+          'restNotification': true,
+          'restSound': false,
+          'restVibration': true,
+        }),
+      );
+      expect(db.settings.unit, WeightUnit.lb);
+      expect(db.settings.defaultRestSec, 120);
+      expect(db.settings.toJson().containsKey('restSound'), isFalse);
+    },
+  );
+
   group('backup', () {
     Future<void> seed() async {
       await db.saveSession(makeSession('a', DateTime(2025, 1, 1)));

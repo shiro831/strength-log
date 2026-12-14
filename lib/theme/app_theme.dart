@@ -37,6 +37,7 @@ class AppTheme {
   // Light Theme
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
+    fontFamily: 'NotoSansJP',
     colorScheme: ColorScheme.light(
       primary: primaryOrange,
       secondary: deepBlue,

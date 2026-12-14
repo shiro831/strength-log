@@ -10,14 +10,15 @@ import '../data/strength_calc.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 
-class ProgressScreen extends StatefulWidget {
-  const ProgressScreen({super.key});
+/// Strength progress charts. Embedded in the History tab (no Scaffold).
+class ProgressView extends StatefulWidget {
+  const ProgressView({super.key});
 
   @override
-  State<ProgressScreen> createState() => _ProgressScreenState();
+  State<ProgressView> createState() => _ProgressViewState();
 }
 
-class _ProgressScreenState extends State<ProgressScreen> {
+class _ProgressViewState extends State<ProgressView> {
   String? _exerciseId;
 
   @override
@@ -41,20 +42,17 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
 
     if (sessions.isEmpty) {
-      return Scaffold(
-        appBar: AppBar(title: Text(t.tr('進捗', 'Progress'))),
-        body: Center(
-          key: const Key('progress_empty'),
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text(
-              t.tr(
-                'トレーニングを記録すると、重量の推移や自己ベストがここに表示されます。',
-                'Log workouts and your strength trends and records show up here.',
-              ),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textMedium),
+      return Center(
+        key: const Key('progress_empty'),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            t.tr(
+              'トレーニングを記録すると、重量の推移や自己ベストがここに表示されます。',
+              'Log workouts and your strength trends and records show up here.',
             ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.textMedium),
           ),
         ),
       );
@@ -72,150 +70,147 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final lastVol = vol.length > 8 ? vol.sublist(vol.length - 8) : vol;
     final bw = db.allBodyWeights()..sort((a, b) => a.date.compareTo(b.date));
 
-    return Scaffold(
-      appBar: AppBar(title: Text(t.tr('進捗', 'Progress'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (selected != null) ...[
-            _Section(
-              title: t.tr('種目別', 'By exercise'),
-              child: _ExerciseProgress(
-                key: ValueKey(selected),
-                exerciseId: selected,
-                trained: trained,
-                defs: defs,
-                sessions: sessions,
-                unit: unit,
-                t: t,
-                ja: st.isJa,
-                onChanged: (v) => setState(() => _exerciseId = v),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (selected != null) ...[
           _Section(
-            title: t.tr('今週の部位別セット数', 'Sets per muscle this week'),
-            child: muscles.isEmpty
-                ? Text(
-                    t.tr('今週の記録はまだありません', 'Nothing logged this week'),
-                    key: const Key('muscle_empty'),
-                    style: const TextStyle(color: AppTheme.textMedium),
-                  )
-                : Column(
-                    children: [
-                      for (final m in muscles)
-                        _MuscleBar(
-                          label: t.muscle(m.key),
-                          value: m.value,
-                          max: muscles.first.value,
-                          k: Key('muscle_${m.key.id}'),
-                        ),
-                      const SizedBox(height: 4),
-                      Text(
-                        t.tr(
-                          '主働筋=1セット、補助筋=0.5セットで計算',
-                          'Primary = 1 set, secondary = 0.5 set',
-                        ),
-                        style: const TextStyle(
-                          color: AppTheme.textLight,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
+            title: t.tr('種目別', 'By exercise'),
+            child: _ExerciseProgress(
+              key: ValueKey(selected),
+              exerciseId: selected,
+              trained: trained,
+              defs: defs,
+              sessions: sessions,
+              unit: unit,
+              t: t,
+              ja: st.isJa,
+              onChanged: (v) => setState(() => _exerciseId = v),
+            ),
           ),
           const SizedBox(height: 16),
-          _Section(
-            title: t.tr('週間ボリューム', 'Weekly volume'),
-            child: SizedBox(
-              height: 180,
-              child: BarChart(
-                BarChartData(
-                  barTouchData: BarTouchData(
-                    touchTooltipData: BarTouchTooltipData(
-                      getTooltipItem: (group, gi, rod, ri) => BarTooltipItem(
-                        '${rod.toY.round()} ${unit.label}',
-                        const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
+        ],
+        _Section(
+          title: t.tr('今週の部位別セット数', 'Sets per muscle this week'),
+          child: muscles.isEmpty
+              ? Text(
+                  t.tr('今週の記録はまだありません', 'Nothing logged this week'),
+                  key: const Key('muscle_empty'),
+                  style: const TextStyle(color: AppTheme.textMedium),
+                )
+              : Column(
+                  children: [
+                    for (final m in muscles)
+                      _MuscleBar(
+                        label: t.muscle(m.key),
+                        value: m.value,
+                        max: muscles.first.value,
+                        k: Key('muscle_${m.key.id}'),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.tr(
+                        '主働筋=1セット、補助筋=0.5セットで計算',
+                        'Primary = 1 set, secondary = 0.5 set',
+                      ),
+                      style: const TextStyle(
+                        color: AppTheme.textLight,
+                        fontSize: 11,
                       ),
                     ),
-                  ),
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(),
-                    rightTitles: const AxisTitles(),
-                    leftTitles: const AxisTitles(),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 24,
-                        getTitlesWidget: (v, _) {
-                          final i = v.toInt();
-                          if (i < 0 || i >= lastVol.length) {
-                            return const SizedBox();
-                          }
-                          final d = lastVol[i].weekStart;
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              '${d.month}/${d.day}',
-                              style: const TextStyle(fontSize: 10),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  barGroups: [
-                    for (var i = 0; i < lastVol.length; i++)
-                      BarChartGroupData(
-                        x: i,
-                        barRods: [
-                          BarChartRodData(
-                            toY: kgToDisplay(lastVol[i].volumeKg, unit),
-                            color: AppTheme.primary,
-                            width: 16,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ],
-                      ),
                   ],
                 ),
+        ),
+        const SizedBox(height: 16),
+        _Section(
+          title: t.tr('週間ボリューム', 'Weekly volume'),
+          child: SizedBox(
+            height: 180,
+            child: BarChart(
+              BarChartData(
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, gi, rod, ri) => BarTooltipItem(
+                      '${rod.toY.round()} ${unit.label}',
+                      const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                gridData: const FlGridData(show: false),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
+                  leftTitles: const AxisTitles(),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 24,
+                      getTitlesWidget: (v, _) {
+                        final i = v.toInt();
+                        if (i < 0 || i >= lastVol.length) {
+                          return const SizedBox();
+                        }
+                        final d = lastVol[i].weekStart;
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            '${d.month}/${d.day}',
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                barGroups: [
+                  for (var i = 0; i < lastVol.length; i++)
+                    BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: kgToDisplay(lastVol[i].volumeKg, unit),
+                          color: AppTheme.primary,
+                          width: 16,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ],
+                    ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          _Section(
-            title: t.tr('体重', 'Body weight'),
-            child: bw.length < 2
-                ? Text(
-                    bw.isEmpty
-                        ? t.tr(
-                            '設定タブから体重を記録できます',
-                            'Log body weight from the Settings tab',
-                          )
-                        : '${formatWeight(bw.first.kg, unit)} ${unit.label}'
-                              '  (${t.tr('2件以上でグラフ表示', 'chart needs 2+ entries')})',
-                    key: const Key('bw_hint'),
-                    style: const TextStyle(color: AppTheme.textMedium),
-                  )
-                : SizedBox(
-                    height: 180,
-                    child: _LineTrend(
-                      key: const Key('bw_chart'),
-                      points: [
-                        for (final e in bw)
-                          (date: e.date, value: kgToDisplay(e.kg, unit)),
-                      ],
-                    ),
+        ),
+        const SizedBox(height: 16),
+        _Section(
+          title: t.tr('体重', 'Body weight'),
+          child: bw.length < 2
+              ? Text(
+                  bw.isEmpty
+                      ? t.tr(
+                          '設定タブから体重を記録できます',
+                          'Log body weight from the Settings tab',
+                        )
+                      : '${formatWeight(bw.first.kg, unit)} ${unit.label}'
+                            '  (${t.tr('2件以上でグラフ表示', 'chart needs 2+ entries')})',
+                  key: const Key('bw_hint'),
+                  style: const TextStyle(color: AppTheme.textMedium),
+                )
+              : SizedBox(
+                  height: 180,
+                  child: _LineTrend(
+                    key: const Key('bw_chart'),
+                    points: [
+                      for (final e in bw)
+                        (date: e.date, value: kgToDisplay(e.kg, unit)),
+                    ],
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }

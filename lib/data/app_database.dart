@@ -8,6 +8,7 @@ import 'models/app_settings.dart';
 import 'models/body_weight_entry.dart';
 import 'models/exercise_def.dart';
 import 'models/meal.dart';
+import 'models/plan.dart';
 import 'models/routine.dart';
 import 'models/workout_session.dart';
 
@@ -224,6 +225,82 @@ class AppDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------ plan / goal
+
+  TrainingPlan? get trainingPlan {
+    final raw = _kv.get('training_plan');
+    if (raw == null) return null;
+    try {
+      return TrainingPlan.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveTrainingPlan(TrainingPlan p) async {
+    await _kv.put('training_plan', jsonEncode(p.toJson()));
+    notifyListeners();
+  }
+
+  /// Proposed training days that the user accepted (shown on the calendar).
+  List<PlannedDay> plannedDays() {
+    final raw = _kv.get('planned_days');
+    if (raw == null) return const [];
+    try {
+      return [
+        for (final o in jsonDecode(raw) as List)
+          if (PlannedDay.tryParse(o) != null) PlannedDay.tryParse(o)!,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> savePlannedDays(List<PlannedDay> days) async {
+    if (days.isEmpty) {
+      await _kv.delete('planned_days');
+    } else {
+      await _kv.put(
+        'planned_days',
+        jsonEncode([for (final d in days) d.toJson()]),
+      );
+    }
+    notifyListeners();
+  }
+
+  NutritionGoal? get nutritionGoal {
+    final raw = _kv.get('nutrition_goal');
+    if (raw == null) return null;
+    try {
+      return NutritionGoal.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveNutritionGoal(NutritionGoal? g) async {
+    if (g == null) {
+      await _kv.delete('nutrition_goal');
+    } else {
+      await _kv.put('nutrition_goal', jsonEncode(g.toJson()));
+    }
+    notifyListeners();
+  }
+
+  /// Last AI coach report (device only, not part of backups).
+  String? get coachReport => _kv.get('coach_report');
+
+  Future<void> saveCoachReport(String? json) async {
+    json == null
+        ? await _kv.delete('coach_report')
+        : await _kv.put('coach_report', json);
+    notifyListeners();
+  }
+
   // ------------------------------------------------------------------ AI key
   //
   // The OpenAI key lives only in this browser's storage. It is deliberately
@@ -349,6 +426,11 @@ class AppDatabase extends ChangeNotifier {
       'customExercises': customExercises().map((e) => e.toJson()).toList(),
       'restOverrides': {for (final k in _rest.keys) k as String: _rest.get(k)},
       'meals': allMeals().map((m) => m.toJson()).toList(),
+      'plan': {
+        if (trainingPlan != null) 'training': trainingPlan!.toJson(),
+        'planned': [for (final d in plannedDays()) d.toJson()],
+        if (nutritionGoal != null) 'nutrition': nutritionGoal!.toJson(),
+      },
     };
     return const JsonEncoder.withIndent('  ').convert(data);
   }
@@ -413,6 +495,33 @@ class AppDatabase extends ChangeNotifier {
       });
     }
 
+    TrainingPlan? newPlan;
+    NutritionGoal? newGoal;
+    List<PlannedDay>? newPlanned;
+    final planRaw = root['plan'];
+    if (planRaw is Map) {
+      try {
+        if (planRaw['training'] is Map) {
+          newPlan = TrainingPlan.fromJson(
+            Map<String, dynamic>.from(planRaw['training'] as Map),
+          );
+        }
+        if (planRaw['nutrition'] is Map) {
+          newGoal = NutritionGoal.fromJson(
+            Map<String, dynamic>.from(planRaw['nutrition'] as Map),
+          );
+        }
+        if (planRaw['planned'] is List) {
+          newPlanned = [
+            for (final o in planRaw['planned'] as List)
+              if (PlannedDay.tryParse(o) != null) PlannedDay.tryParse(o)!,
+          ];
+        }
+      } catch (e) {
+        throw BackupException('Backup is corrupt in "plan": $e');
+      }
+    }
+
     // Everything parsed - now write.
     if (replace) {
       await _sessions.clear();
@@ -437,6 +546,23 @@ class AppDatabase extends ChangeNotifier {
     await _rest.putAll(rest);
     await _meals.putAll({for (final m in meals) m.id: jsonEncode(m.toJson())});
     if (newSettings != null && replace) await saveSettings(newSettings);
+    if (replace) {
+      await _kv.delete('training_plan');
+      await _kv.delete('planned_days');
+      await _kv.delete('nutrition_goal');
+    }
+    if (newPlan != null) {
+      await _kv.put('training_plan', jsonEncode(newPlan.toJson()));
+    }
+    if (newGoal != null) {
+      await _kv.put('nutrition_goal', jsonEncode(newGoal.toJson()));
+    }
+    if (newPlanned != null && newPlanned.isNotEmpty) {
+      await _kv.put(
+        'planned_days',
+        jsonEncode([for (final d in newPlanned) d.toJson()]),
+      );
+    }
     notifyListeners();
 
     return ImportSummary(

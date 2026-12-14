@@ -89,8 +89,10 @@ class TodayScreen extends StatelessWidget {
           t: t,
         ),
         const SizedBox(height: 16),
-        _StartCard(c: c, t: t),
-        const SizedBox(height: 16),
+        if (c.hasActive) ...[
+          StartWorkoutCard(c: c, t: t),
+          const SizedBox(height: 16),
+        ],
         Container(
           decoration: AppTheme.cardDecoration(),
           padding: const EdgeInsets.all(16),
@@ -236,8 +238,10 @@ class _Stat extends StatelessWidget {
   );
 }
 
-class _StartCard extends StatelessWidget {
-  const _StartCard({required this.c, required this.t});
+/// Start / resume button of the workout tab (also shown on Home while a
+/// session is running).
+class StartWorkoutCard extends StatelessWidget {
+  const StartWorkoutCard({super.key, required this.c, required this.t});
   final SessionController c;
   final Strings t;
 

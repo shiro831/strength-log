@@ -151,6 +151,15 @@ class AppTheme {
       ),
     ),
 
+    // Material 3 NavigationBar: six tabs, so keep labels small enough to
+    // stay on one line (e.g. 'ワークアウト').
+    navigationBarTheme: const NavigationBarThemeData(
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(fontFamily: _font, fontSize: 10, fontWeight: FontWeight.w600),
+      ),
+      labelPadding: EdgeInsets.zero,
+    ),
+
     // Bottom Navigation Bar Theme
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: Colors.white,

@@ -22,9 +22,10 @@ class RoutinesScreen extends StatelessWidget {
     final t = Strings(db.settings.isJa);
     final routines = db.allRoutines();
     final defs = db.exerciseMap();
+    final c = context.watch<SessionController>();
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.tr('ルーティン', 'Routines'))),
+      appBar: AppBar(title: Text(t.tr('ワークアウト', 'Workout'))),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('new_routine'),
         backgroundColor: AppTheme.primary,
@@ -39,6 +40,13 @@ class RoutinesScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
+          StartWorkoutCard(c: c, t: t),
+          const SizedBox(height: 20),
+          Text(
+            t.tr('ルーティン', 'Routines'),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(

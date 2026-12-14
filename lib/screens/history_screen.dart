@@ -11,6 +11,7 @@ import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import 'history_calendar.dart';
+import 'progress_screen.dart';
 import 'routines_screen.dart';
 import 'today_screen.dart';
 
@@ -22,6 +23,7 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
+  bool _showProgress = false;
   DateTime? _day; // calendar day filter (inside the shown month)
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month, 1);
 
@@ -52,6 +54,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       HistoryCalendar(
         trainedDays: trained,
         muscles: dayMuscleGroups(all, defs),
+        planned: {for (final d in db.plannedDays()) d.date: d.groups},
         t: t,
         month: _month,
         onMonthChanged: (m) => setState(() {
@@ -105,11 +108,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
     }
 
+    final toggle = Padding(
+      padding: const EdgeInsets.only(bottom: 12, top: 4),
+      child: SegmentedButton<bool>(
+        key: const Key('history_mode'),
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment(
+            value: false,
+            icon: const Icon(Icons.calendar_month, size: 18),
+            label: Text(t.tr('記録', 'Log')),
+          ),
+          ButtonSegment(
+            value: true,
+            icon: const Icon(Icons.show_chart, size: 18),
+            label: Text(t.tr('進捗', 'Progress')),
+          ),
+        ],
+        selected: {_showProgress},
+        onSelectionChanged: (v) => setState(() => _showProgress = v.first),
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(title: Text(t.tr('履歴', 'History'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        children: children,
+        children: [
+          toggle,
+          if (_showProgress) const ProgressView() else ...children,
+        ],
       ),
     );
   }

@@ -18,6 +18,7 @@ class HistoryCalendar extends StatefulWidget {
     required this.selected,
     required this.onSelect,
     this.muscles = const {},
+    this.planned = const {},
     this.now,
   });
 
@@ -31,6 +32,9 @@ class HistoryCalendar extends StatefulWidget {
 
   /// Body parts trained per day (shown under the flame).
   final Map<DateTime, List<MuscleGroup>> muscles;
+
+  /// Proposed training days from the plan (shown until they are trained).
+  final Map<DateTime, List<MuscleGroup>> planned;
   final Strings t;
   final DateTime? selected;
   final ValueChanged<DateTime?> onSelect;
@@ -145,6 +149,8 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     if (day < 1 || day > daysInMonth) return const SizedBox(height: 54);
     final date = DateTime(_month.year, _month.month, day);
     final trained = widget.trainedDays.contains(date);
+    final plannedGroups = trained ? null : widget.planned[date];
+    final isPlanned = plannedGroups != null && !date.isBefore(today);
     final isToday = date == today;
     final isSel = widget.selected == date;
     final future = date.isAfter(today);
@@ -167,16 +173,27 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                     ? AppTheme.warningAmber.withValues(alpha: 0.30)
                     : (trained
                           ? AppTheme.warningAmber.withValues(alpha: 0.14)
-                          : (isToday ? AppTheme.primarySoft : null)),
+                          : (isPlanned || isToday
+                                ? AppTheme.primarySoft
+                                : null)),
                 border: isToday
                     ? Border.all(color: AppTheme.primary, width: 2.5)
-                    : null,
+                    : (isPlanned
+                          ? Border.all(color: AppTheme.primaryLight, width: 1.5)
+                          : null),
               ),
               child: trained
                   ? const Icon(
                       Icons.local_fire_department,
                       color: AppTheme.warningAmber,
                       size: 22,
+                    )
+                  : isPlanned
+                  ? const Icon(
+                      Icons.fitness_center,
+                      key: Key('cal_planned_icon'),
+                      color: AppTheme.primary,
+                      size: 18,
                     )
                   : Text(
                       '$day',
@@ -197,6 +214,15 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                 child: MuscleLabel(
                   key: Key('cal_muscle_$day'),
                   groups: widget.muscles[date] ?? const [],
+                  ja: widget.t.ja,
+                ),
+              )
+            else if (isPlanned)
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: MuscleLabel(
+                  key: Key('cal_plan_$day'),
+                  groups: plannedGroups,
                   ja: widget.t.ja,
                 ),
               ),

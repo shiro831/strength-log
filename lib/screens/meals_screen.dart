@@ -56,7 +56,8 @@ class _MealsScreenState extends State<MealsScreen> {
     final estimator = EnergyEstimator(
       profile: db.settings.energyProfile,
       weights: db.allBodyWeights(),
-      sessions: db.finishedSessions(),
+      sessions: db.allSessions(),
+      now: DateTime.now(),
     );
 
     return Scaffold(
@@ -359,7 +360,8 @@ class MealsHomeCard extends StatelessWidget {
     final estimator = EnergyEstimator(
       profile: db.settings.energyProfile,
       weights: db.allBodyWeights(),
-      sessions: db.finishedSessions(),
+      sessions: db.allSessions(),
+      now: DateTime.now(),
     );
     final spend = estimator.on(today)?.total;
     return InkWell(

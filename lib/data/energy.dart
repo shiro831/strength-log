@@ -16,10 +16,19 @@ class DayEnergy {
   final double basal;
   final double daily;
   final double training;
+
+  /// Number of workouts and their total minutes that [training] is based on
+  /// (the day's actual records), and whether one of them is still running.
+  final int sessionCount;
+  final int trainingMinutes;
+  final bool live;
   const DayEnergy({
     required this.basal,
     required this.daily,
     required this.training,
+    this.sessionCount = 0,
+    this.trainingMinutes = 0,
+    this.live = false,
   });
   double get total => basal + daily + training;
 }
@@ -35,15 +44,23 @@ class EnergyEstimator {
     required this.profile,
     required List<BodyWeightEntry> weights,
     required List<WorkoutSession> sessions,
+    this.now,
   }) : _weights = ([...weights]..sort((a, b) => a.date.compareTo(b.date))),
        _byDay = {} {
     for (final s in sessions) {
-      if (s.isInProgress) continue;
+      // A running session counts for today only (time so far); an old one that
+      // was never finished is ignored.
+      if (s.isInProgress && (now == null || _d(s.startedAt) != _d(now!))) {
+        continue;
+      }
       _byDay.putIfAbsent(_d(s.startedAt), () => []).add(s);
     }
   }
 
   final EnergyProfile? profile;
+
+  /// When set, today's unfinished workout is counted by its elapsed time.
+  final DateTime? now;
   final List<BodyWeightEntry> _weights;
   final Map<DateTime, List<WorkoutSession>> _byDay;
 
@@ -71,17 +88,24 @@ class EnergyEstimator {
     if (p == null || kg == null) return null;
     final basal = basalKcal(p, kg);
     var training = 0.0;
+    var seconds = 0;
+    var count = 0;
+    var live = false;
     for (final s in _byDay[_d(day)] ?? const <WorkoutSession>[]) {
-      final hours = (s.duration().inSeconds / 3600).clamp(
-        0.0,
-        kMaxTrainingHours,
-      );
+      final secs = s.duration(now: now).inSeconds;
+      final hours = (secs / 3600).clamp(0.0, kMaxTrainingHours);
       training += kTrainingNetMet * kg * hours;
+      seconds += (hours * 3600).round();
+      count++;
+      if (s.isInProgress) live = true;
     }
     return DayEnergy(
       basal: basal,
       daily: basal * (p.activity.factor - 1),
       training: training,
+      sessionCount: count,
+      trainingMinutes: (seconds / 60).round(),
+      live: live,
     );
   }
 }

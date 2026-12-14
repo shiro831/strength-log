@@ -5,7 +5,7 @@ import '../data/app_database.dart';
 import '../l10n/strings.dart';
 import 'history_screen.dart';
 import 'meals_screen.dart';
-import 'progress_screen.dart';
+import 'plan_screen.dart';
 import 'routines_screen.dart';
 import 'settings_screen.dart';
 import 'tab_request.dart';
@@ -47,10 +47,10 @@ class _MainScreenState extends State<MainScreen> {
     final t = Strings(context.watch<AppDatabase>().settings.isJa);
     const screens = <Widget>[
       TodayScreen(),
-      HistoryScreen(),
       RoutinesScreen(),
+      HistoryScreen(),
       MealsScreen(),
-      ProgressScreen(),
+      PlanScreen(),
       SettingsScreen(),
     ];
     return Scaffold(
@@ -70,16 +70,16 @@ class _MainScreenState extends State<MainScreen> {
             label: t.tr('ホーム', 'Today'),
           ),
           NavigationDestination(
+            key: const Key('tab_workout'),
+            icon: const Icon(Icons.fitness_center_outlined),
+            selectedIcon: const Icon(Icons.fitness_center),
+            label: t.tr('ワークアウト', 'Workout'),
+          ),
+          NavigationDestination(
             key: const Key('tab_history'),
             icon: const Icon(Icons.history),
             selectedIcon: const Icon(Icons.history),
             label: t.tr('履歴', 'History'),
-          ),
-          NavigationDestination(
-            key: const Key('tab_routines'),
-            icon: const Icon(Icons.list_alt_outlined),
-            selectedIcon: const Icon(Icons.list_alt),
-            label: t.tr('ルーティン', 'Routines'),
           ),
           NavigationDestination(
             key: const Key('tab_meals'),
@@ -88,10 +88,10 @@ class _MainScreenState extends State<MainScreen> {
             label: t.tr('食事', 'Meals'),
           ),
           NavigationDestination(
-            key: const Key('tab_progress'),
-            icon: const Icon(Icons.show_chart),
-            selectedIcon: const Icon(Icons.show_chart),
-            label: t.tr('進捗', 'Progress'),
+            key: const Key('tab_plan'),
+            icon: const Icon(Icons.event_note_outlined),
+            selectedIcon: const Icon(Icons.event_note),
+            label: t.tr('プラン', 'Plan'),
           ),
           NavigationDestination(
             key: const Key('tab_settings'),

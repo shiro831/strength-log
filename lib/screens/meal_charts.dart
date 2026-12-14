@@ -393,6 +393,37 @@ class EnergyBalanceCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          Row(
+            key: const Key('energy_training_link'),
+            children: [
+              const Icon(
+                Icons.fitness_center,
+                size: 14,
+                color: AppTheme.textMedium,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  e.sessionCount == 0
+                      ? t.tr(
+                          'この日のトレーニング記録: なし(トレーニング分は0 kcal)',
+                          'Workouts logged this day: none (training = 0 kcal)',
+                        )
+                      : t.tr(
+                          'この日のトレーニング記録 ${e.sessionCount}回・${e.trainingMinutes}分から計算'
+                              '${e.live ? '(実施中・経過時間で加算)' : ''}',
+                          'From ${e.sessionCount} logged workout(s), ${e.trainingMinutes} min'
+                              '${e.live ? ' (in progress, elapsed so far)' : ''}',
+                        ),
+                  style: const TextStyle(
+                    color: AppTheme.textMedium,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
           const Divider(height: 24),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,

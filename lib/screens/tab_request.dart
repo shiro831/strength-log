@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 /// Tab indexes of the bottom navigation.
 class MainTab {
   static const today = 0;
-  static const history = 1;
-  static const routines = 2;
+  static const workout = 1;
+  static const history = 2;
   static const meals = 3;
-  static const progress = 4;
+  static const plan = 4;
   static const settings = 5;
 }
 

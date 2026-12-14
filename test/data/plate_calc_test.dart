@@ -8,7 +8,7 @@ void main() {
 
   test('derivePlates kg', () {
     final l = derivePlates(100, 20, kg);
-    expect(l.perSide, [25, 15]);
+    expect(l.perSide, [20, 20]);
     expect(l.leftover, 0);
     expect(l.belowBar, false);
     expect(derivePlates(20, 20, kg).perSide, isEmpty);
@@ -29,10 +29,10 @@ void main() {
   });
 
   test('add/remove plate', () {
-    expect(addPlate(20, 20, 25), 70);
+    expect(addPlate(20, 20, 20), 60);
     expect(addPlate(0, 20, 1.25), 22.5);
-    expect(removePlate(70, 20, 25), 20);
-    expect(removePlate(30, 20, 25), 20);
+    expect(removePlate(60, 20, 20), 20);
+    expect(removePlate(30, 20, 20), 20);
   });
 
   test('changeBar keeps plates', () {

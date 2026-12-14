@@ -6,7 +6,7 @@ List<double> barOptions(WeightUnit unit) =>
 
 /// Plates offered (per side), in DISPLAY units of [unit], heaviest first.
 List<double> plateOptions(WeightUnit unit) => unit == WeightUnit.kg
-    ? const [25, 20, 15, 10, 5, 2.5, 1.25]
+    ? const [20, 15, 10, 5, 2.5, 1.25]
     : const [45, 35, 25, 10, 5, 2.5];
 
 /// The stored bar (kg) matched against the options of the current unit.

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/app_database.dart';
+import '../data/models/routine.dart';
 import '../data/models/taxonomy.dart';
 import '../data/models/workout_session.dart';
 import '../data/strength_calc.dart';
@@ -105,6 +106,42 @@ class SessionController extends ChangeNotifier {
     return s;
   }
 
+  /// Starts a session pre-filled with the exercises of [routine]. If a session
+  /// is already in progress it is returned untouched (nothing is overwritten).
+  Future<WorkoutSession> startFromRoutine(Routine routine) async {
+    final existing = _session;
+    if (existing != null) return existing;
+    _history = db.finishedSessions();
+    final s = WorkoutSession(
+      id: newId(),
+      startedAt: now,
+      routineId: routine.id,
+      exercises: [
+        for (final i in routine.items) SessionExercise(exerciseId: i.exerciseId),
+      ],
+    );
+    _session = s;
+    _records.clear();
+    _clearRest();
+    await db.saveSession(s);
+    notifyListeners();
+    return s;
+  }
+
+  /// Routine target for [exerciseId] in the current session, if it was
+  /// started from a routine that still exists and still contains it.
+  RoutineItem? targetFor(String exerciseId) {
+    final rid = _session?.routineId;
+    if (rid == null) return null;
+    for (final r in db.allRoutines()) {
+      if (r.id != rid) continue;
+      for (final i in r.items) {
+        if (i.exerciseId == exerciseId) return i;
+      }
+    }
+    return null;
+  }
+
   Duration elapsed([DateTime? at]) =>
       _session?.duration(now: at ?? now) ?? Duration.zero;
 
@@ -163,7 +200,7 @@ class SessionController extends ChangeNotifier {
       final ref = last.sets[i];
       return (weightKg: ref.weightKg, reps: ref.reps);
     }
-    return (weightKg: 0, reps: 8);
+    return (weightKg: 0, reps: targetFor(ex.exerciseId)?.repsMin ?? 8);
   }
 
   Future<LogResult?> logSet(
@@ -181,7 +218,12 @@ class SessionController extends ChangeNotifier {
     final ex = s.exercises[exerciseIndex];
     final at = now;
 
-    var rest = db.restSecFor(ex.exerciseId);
+    // A remembered per-exercise override wins; otherwise the routine's target
+    // rest; otherwise the library / global default.
+    final target = targetFor(ex.exerciseId);
+    var rest = db.hasRestOverride(ex.exerciseId) || target == null
+        ? db.restSecFor(ex.exerciseId)
+        : target.restSec;
     if (isWarmup && rest > 60) rest = 60;
 
     final entry = SetEntry(
@@ -275,11 +317,11 @@ class SessionController extends ChangeNotifier {
     final applied = total - _restTotalSec;
     _restEndsAt = end.add(Duration(seconds: applied));
     _restTotalSec = total;
+    notifyListeners(); // update the countdown first; never wait on disk
     final id = _restExerciseId;
     if (id != null && !_restIsWarmup) {
       await db.setRestOverride(id, total);
     }
-    notifyListeners();
   }
 
   void skipRest() {

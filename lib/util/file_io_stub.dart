@@ -1,0 +1,7 @@
+/// File save/open is only wired up for the web build. Elsewhere the app falls
+/// back to copy / paste of the backup text.
+bool get fileIoSupported => false;
+
+Future<void> downloadTextFile(String name, String content) async {}
+
+Future<String?> pickTextFile() async => null;

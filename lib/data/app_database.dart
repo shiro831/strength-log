@@ -210,6 +210,8 @@ class AppDatabase extends ChangeNotifier {
     };
   }
 
+  bool hasRestOverride(String exerciseId) => _rest.containsKey(exerciseId);
+
   /// Rest used for [exerciseId]: remembered override, else the library
   /// default, else the global default from settings.
   int restSecFor(String exerciseId) {

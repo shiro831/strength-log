@@ -7,6 +7,9 @@ class Strings {
 
   String _t(String jp, String en) => ja ? jp : en;
 
+  /// Inline translation helper for one-off labels.
+  String tr(String jp, String en) => ja ? jp : en;
+
   // generic
   String get cancel => _t('キャンセル', 'Cancel');
   String get delete => _t('削除', 'Delete');

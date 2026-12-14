@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/app_database.dart';
 import '../data/models/body_weight_entry.dart';
+import '../data/xlsx_export.dart';
 import '../data/models/taxonomy.dart';
 import '../l10n/format.dart';
 import '../l10n/strings.dart';
@@ -181,8 +182,10 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 Text(
                   t.tr(
-                    'すべての記録をJSONファイルに書き出せます。機種変更や万一のときに読み込めます。',
-                    'Export everything to a JSON file. Import it later to restore.',
+                    'JSON: すべての記録のバックアップ(機種変更や万一のときに読み込めます)。\n'
+                        'Excel: 閲覧・集計用です(読み込みはできません)。',
+                    'JSON: full backup you can import later.\n'
+                        'Excel: for viewing and analysis only (cannot be imported).',
                   ),
                   style: const TextStyle(color: AppTheme.textMedium),
                 ),
@@ -208,6 +211,20 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (fileIoSupported) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const Key('export_xlsx'),
+                      onPressed: () => _exportXlsx(context, t),
+                      icon: const Icon(Icons.table_chart_outlined),
+                      label: Text(
+                        t.tr('Excelで書き出し (.xlsx)', 'Export to Excel (.xlsx)'),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -289,6 +306,29 @@ class SettingsScreen extends StatelessWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.tr('クリップボードにコピーしました', 'Copied to clipboard'))),
+      );
+    }
+  }
+
+  Future<void> _exportXlsx(BuildContext context, Strings t) async {
+    final db = context.read<AppDatabase>();
+    final bytes = buildTrainingWorkbook(
+      sessions: db.finishedSessions(),
+      exercises: db.exerciseMap(),
+      bodyWeights: db.allBodyWeights(),
+      settings: db.settings,
+    );
+    final d = DateTime.now();
+    final name =
+        'strength-log-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.xlsx';
+    await downloadBytesFile(
+      name,
+      bytes,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${t.tr('書き出しました', 'Exported')}: $name')),
       );
     }
   }

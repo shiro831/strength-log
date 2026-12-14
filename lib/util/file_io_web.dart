@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -10,6 +11,22 @@ Future<void> downloadTextFile(String name, String content) async {
     [content.toJS].toJS,
     web.BlobPropertyBag(type: 'application/json'),
   );
+  final url = web.URL.createObjectURL(blob);
+  final a = web.document.createElement('a') as web.HTMLAnchorElement
+    ..href = url
+    ..download = name;
+  web.document.body!.append(a);
+  a.click();
+  a.remove();
+  web.URL.revokeObjectURL(url);
+}
+
+Future<void> downloadBytesFile(
+  String name,
+  Uint8List bytes,
+  String mime,
+) async {
+  final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mime));
   final url = web.URL.createObjectURL(blob);
   final a = web.document.createElement('a') as web.HTMLAnchorElement
     ..href = url

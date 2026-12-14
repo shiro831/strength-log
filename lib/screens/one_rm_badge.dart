@@ -55,9 +55,9 @@ class OneRepMaxBadge extends StatelessWidget {
     final beats =
         liveUpdated ||
         pendingKg != null &&
-        pendingKg! > 0 &&
-        shown != null &&
-        pendingKg! > shown + 0.0001;
+            pendingKg! > 0 &&
+            shown != null &&
+            pendingKg! > shown + 0.0001;
 
     final String main;
     if (actual != null) {

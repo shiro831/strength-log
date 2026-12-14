@@ -50,6 +50,7 @@ dependencies:
   intl: ^0.20.2
   flutter_svg: ^2.0.15
   web: 1.1.1
+  archive: 3.6.1
 
 dev_dependencies:
   flutter_test:

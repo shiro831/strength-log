@@ -1,0 +1,286 @@
+import 'package:flutter/material.dart';
+
+import '../data/training_stats.dart';
+import '../l10n/strings.dart';
+import '../theme/app_theme.dart';
+
+/// Top-of-home card: weekly streak, pace, this/last month and a short message.
+class StreakCard extends StatelessWidget {
+  const StreakCard({super.key, required this.stats, required this.t});
+  final TrainingStats stats;
+  final Strings t;
+
+  String _pace() {
+    final p = stats.paceSessionsPerWeek;
+    final v = p == p.roundToDouble()
+        ? p.toStringAsFixed(0)
+        : p.toStringAsFixed(1);
+    return v;
+  }
+
+  ({String text, IconData icon, Color color}) _message() {
+    final s = stats;
+    switch (s.message) {
+      case PaceMessage.noData:
+        return (
+          text: t.tr(
+            '最初の1回を記録して、連続週をスタートしよう',
+            'Log your first workout to start a streak',
+          ),
+          icon: Icons.flag_outlined,
+          color: AppTheme.primary,
+        );
+      case PaceMessage.trainedToday:
+        return (
+          text: s.streakWeeks >= 2
+              ? t.tr(
+                  '今日もお疲れさま! ${s.streakWeeks}週連続、いい流れです',
+                  'Nice work today! ${s.streakWeeks} weeks in a row',
+                )
+              : t.tr('今日もお疲れさま! この調子で続けよう', 'Nice work today! Keep it going'),
+          icon: Icons.celebration_outlined,
+          color: AppTheme.successGreen,
+        );
+      case PaceMessage.streakAtRisk:
+        return (
+          text: t.tr(
+            '今週はまだ0回。今週中に1回やれば${s.streakWeeks}週連続が続きます(残り${s.daysLeftInWeek}日)',
+            'No workout yet this week. One more keeps your ${s.streakWeeks}-week streak (${s.daysLeftInWeek} days left)',
+          ),
+          icon: Icons.local_fire_department_outlined,
+          color: AppTheme.warningAmber,
+        );
+      case PaceMessage.streakAlive:
+        return (
+          text: t.tr(
+            '今週もまだ余裕あり。1回やれば${s.streakWeeks + 1}週連続です',
+            'Plenty of time this week. One workout makes it ${s.streakWeeks + 1} weeks',
+          ),
+          icon: Icons.trending_up,
+          color: AppTheme.primary,
+        );
+      case PaceMessage.streakBroken:
+        return (
+          text: t.tr(
+            '連続は途切れましたが、1回やればまた1週目から再スタート',
+            'The streak ended - one workout starts a new one',
+          ),
+          icon: Icons.refresh,
+          color: AppTheme.primary,
+        );
+      case PaceMessage.goodPace:
+        return (
+          text: t.tr(
+            'いいペース! 週${_pace()}回のペースを維持できています',
+            'Great pace! Averaging ${_pace()} workouts a week',
+          ),
+          icon: Icons.thumb_up_alt_outlined,
+          color: AppTheme.successGreen,
+        );
+      case PaceMessage.steadyPace:
+        return (
+          text: t.tr(
+            'コンスタントに続いています(週${_pace()}回ペース)',
+            'Steady - about ${_pace()} workouts a week',
+          ),
+          icon: Icons.check_circle_outline,
+          color: AppTheme.primary,
+        );
+      case PaceMessage.lowPace:
+        return (
+          text: t.tr(
+            'ペースは週${_pace()}回。まずは週1回を目標に',
+            'About ${_pace()} a week - aim for one a week first',
+          ),
+          icon: Icons.directions_walk,
+          color: AppTheme.warningAmber,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = stats;
+    final m = _message();
+    final diff = s.thisMonth - s.lastMonth;
+    return Container(
+      key: const Key('streak_card'),
+      decoration: AppTheme.cardDecoration(),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Icon(
+                Icons.local_fire_department,
+                color: s.streakWeeks > 0
+                    ? AppTheme.warningAmber
+                    : AppTheme.textLight,
+                size: 34,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${s.streakWeeks}',
+                key: const Key('streak_weeks'),
+                style: const TextStyle(
+                  fontSize: 38,
+                  height: 1.0,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.deepBlue,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  t.tr('週連続', 'week streak'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.deepBlue,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              if (s.bestStreakWeeks > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    t.tr(
+                      '最長 ${s.bestStreakWeeks}週',
+                      'Best ${s.bestStreakWeeks} wk',
+                    ),
+                    key: const Key('streak_best'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textMedium,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _Cell(
+                key: const Key('pace_value'),
+                value: s.totalSessions == 0 ? '-' : _pace(),
+                unit: t.tr('回/週', '/wk'),
+                label: t.tr(
+                  s.paceWeeks == 0 ? 'ペース(今週)' : '直近${s.paceWeeks}週のペース',
+                  s.paceWeeks == 0
+                      ? 'Pace (this wk)'
+                      : 'Last ${s.paceWeeks}-wk pace',
+                ),
+              ),
+              _Cell(
+                key: const Key('month_this'),
+                value: '${s.thisMonth}',
+                unit: t.tr('回', ''),
+                label: t.tr('今月', 'This month'),
+                badge: s.lastMonth == 0 && s.thisMonth == 0
+                    ? null
+                    : (diff == 0 ? '±0' : (diff > 0 ? '+$diff' : '$diff')),
+                badgeColor: diff > 0
+                    ? AppTheme.successGreen
+                    : (diff < 0 ? AppTheme.textMedium : AppTheme.textLight),
+              ),
+              _Cell(
+                key: const Key('month_last'),
+                value: '${s.lastMonth}',
+                unit: t.tr('回', ''),
+                label: t.tr('先月', 'Last month'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            key: const Key('streak_message'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: m.color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Icon(m.icon, size: 20, color: m.color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    m.text,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell({
+    super.key,
+    required this.value,
+    required this.unit,
+    required this.label,
+    this.badge,
+    this.badgeColor,
+  });
+  final String value;
+  final String unit;
+  final String label;
+  final String? badge;
+  final Color? badgeColor;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              value,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+            if (unit.isNotEmpty)
+              Text(
+                ' $unit',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textMedium,
+                ),
+              ),
+            if (badge != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                badge!,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: badgeColor,
+                ),
+              ),
+            ],
+          ],
+        ),
+        Text(
+          label,
+          style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+}

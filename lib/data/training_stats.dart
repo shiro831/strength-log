@@ -1,0 +1,148 @@
+import 'models/workout_session.dart';
+import 'strength_calc.dart';
+
+enum PaceMessage {
+  noData, // never trained
+  trainedToday, // a session finished today
+  streakAtRisk, // streak alive, nothing yet this week, week nearly over
+  streakAlive, // streak alive, nothing yet this week
+  streakBroken, // had a streak, it ended
+  goodPace, // avg >= 2 / week
+  steadyPace, // avg >= 1 / week
+  lowPace, // below 1 / week
+}
+
+/// Weekly-rhythm statistics. Weeks run Monday..Sunday; a week "counts" when at
+/// least one finished session starts in it, so the streak is forgiving
+/// (one session a week keeps it alive).
+class TrainingStats {
+  TrainingStats._({
+    required this.streakWeeks,
+    required this.bestStreakWeeks,
+    required this.thisWeek,
+    required this.paceSessionsPerWeek,
+    required this.paceWeeks,
+    required this.thisMonth,
+    required this.lastMonth,
+    required this.message,
+    required this.daysLeftInWeek,
+    required this.totalSessions,
+  });
+
+  /// Consecutive trained weeks ending with this week (or last week while this
+  /// week has no session yet - the current week never breaks a streak).
+  final int streakWeeks;
+  final int bestStreakWeeks;
+  final int thisWeek;
+
+  /// Average sessions per week over the last [paceWeeks] weeks.
+  final double paceSessionsPerWeek;
+  final int paceWeeks;
+  final int thisMonth;
+  final int lastMonth;
+  final PaceMessage message;
+
+  /// Days remaining in this week including today (7 on Monday, 1 on Sunday).
+  final int daysLeftInWeek;
+  final int totalSessions;
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// [sessions] must be finished sessions. [now] is injectable for tests.
+  factory TrainingStats.from(Iterable<WorkoutSession> sessions, DateTime now) {
+    final done = sessions.where((s) => !s.isInProgress).toList();
+    // Weeks are keyed by their Monday, as day numbers (DST-safe).
+    int key(DateTime d) {
+      final m = startOfWeek(d);
+      return DateTime.utc(m.year, m.month, m.day).millisecondsSinceEpoch ~/
+          86400000;
+    }
+
+    final perWeek = <int, int>{};
+    for (final s in done) {
+      perWeek[key(s.startedAt)] = (perWeek[key(s.startedAt)] ?? 0) + 1;
+    }
+    final curKey = key(now);
+    int count(int k) => perWeek[k] ?? 0;
+    const week = 7;
+
+    // Current streak.
+    var k = count(curKey) > 0 ? curKey : curKey - week;
+    var streak = 0;
+    while (count(k) > 0) {
+      streak++;
+      k -= week;
+    }
+
+    // Best streak ever.
+    var best = 0;
+    final keys = perWeek.keys.toList()..sort();
+    var run = 0;
+    int? prev;
+    for (final w in keys) {
+      run = (prev != null && w - prev == week) ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = w;
+    }
+
+    // Pace: the last up-to-4 COMPLETED weeks (not before the first session).
+    var paceWeeks = 0;
+    var paceSessions = 0;
+    if (keys.isNotEmpty) {
+      final first = keys.first;
+      for (var i = 1; i <= 4; i++) {
+        final w = curKey - week * i;
+        if (w < first) break;
+        paceWeeks++;
+        paceSessions += count(w);
+      }
+    }
+    double pace;
+    if (paceWeeks == 0) {
+      // First week of use: no finished week yet, show what has happened so far.
+      pace = count(curKey).toDouble();
+    } else {
+      pace = paceSessions / paceWeeks;
+    }
+
+    int inMonth(int y, int m) => done
+        .where((s) => s.startedAt.year == y && s.startedAt.month == m)
+        .length;
+    final lastM = DateTime(now.year, now.month - 1, 1);
+
+    final today = _day(now);
+    final trainedToday = done.any((s) => _day(s.startedAt) == today);
+    final daysLeft = 7 - (now.weekday - DateTime.monday);
+    final thisWeekCount = count(curKey);
+
+    final PaceMessage msg;
+    if (done.isEmpty) {
+      msg = PaceMessage.noData;
+    } else if (trainedToday) {
+      msg = PaceMessage.trainedToday;
+    } else if (thisWeekCount == 0 && streak > 0) {
+      msg = daysLeft <= 3 ? PaceMessage.streakAtRisk : PaceMessage.streakAlive;
+    } else if (streak == 0) {
+      msg = PaceMessage.streakBroken;
+    } else if (pace >= 2) {
+      msg = PaceMessage.goodPace;
+    } else if (pace >= 1) {
+      msg = PaceMessage.steadyPace;
+    } else {
+      msg = PaceMessage.lowPace;
+    }
+
+    return TrainingStats._(
+      streakWeeks: streak,
+      bestStreakWeeks: best,
+      thisWeek: thisWeekCount,
+      paceSessionsPerWeek: pace,
+      paceWeeks: paceWeeks,
+      thisMonth: inMonth(now.year, now.month),
+      lastMonth: inMonth(lastM.year, lastM.month),
+      message: msg,
+      daysLeftInWeek: daysLeft,
+      totalSessions: done.length,
+    );
+  }
+}

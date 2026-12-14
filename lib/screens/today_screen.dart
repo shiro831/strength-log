@@ -12,7 +12,9 @@ import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import 'active_session_screen.dart';
+import '../data/training_stats.dart';
 import 'history_screen.dart';
+import 'streak_card.dart';
 
 /// Opens the live session screen, starting a blank session if none is active.
 Future<void> openSession(BuildContext context, {Routine? routine}) async {
@@ -65,6 +67,8 @@ class TodayScreen extends StatelessWidget {
             color: AppTheme.textDark,
           ),
         ),
+        const SizedBox(height: 16),
+        StreakCard(stats: TrainingStats.from(sessions, DateTime.now()), t: t),
         const SizedBox(height: 16),
         _StartCard(c: c, t: t),
         const SizedBox(height: 16),

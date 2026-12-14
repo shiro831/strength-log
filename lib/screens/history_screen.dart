@@ -54,6 +54,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
     await db.savePlannedDays(rest);
   }
 
+  Future<void> _movePlan(
+    BuildContext context,
+    AppDatabase db,
+    Strings t,
+    DateTime from,
+    DateTime to,
+  ) async {
+    final moved = movePlannedDay(db.plannedDays(), from, to);
+    if (moved == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    await db.savePlannedDays(moved);
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            t.tr(
+              '${from.month}/${from.day} の予定を ${to.month}/${to.day} に移動しました',
+              'Moved ${from.month}/${from.day} to ${to.month}/${to.day}',
+            ),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final db = context.watch<AppDatabase>();
@@ -82,6 +107,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         planned: {for (final d in db.plannedDays()) d.date: d.groups},
         futureMonths: 3,
         onEditDay: (d) => _editPlan(context, db, t, d),
+        onMoveDay: (from, to) => _movePlan(context, db, t, from, to),
         t: t,
         month: _month,
         onMonthChanged: (m) => setState(() {

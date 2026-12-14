@@ -279,4 +279,32 @@ void main() {
       );
     });
   });
+
+  group('movePlannedDay', () {
+    final a = DateTime(2030, 1, 10);
+    final b = DateTime(2030, 1, 12);
+    final c = DateTime(2030, 1, 15);
+    final days = [
+      PlannedDay(a, const [MuscleGroup.chest]),
+      PlannedDay(c, const [MuscleGroup.legs]),
+    ];
+
+    test('moves a plan to an empty day', () {
+      final r = movePlannedDay(days, a, b)!;
+      expect(r.map((d) => d.date), [b, c]);
+      expect(r.first.groups, [MuscleGroup.chest]);
+    });
+
+    test('swaps with an occupied day so nothing is lost', () {
+      final r = movePlannedDay(days, a, c)!;
+      expect(r.map((d) => d.date), [a, c]);
+      expect(r[0].groups, [MuscleGroup.legs]);
+      expect(r[1].groups, [MuscleGroup.chest]);
+    });
+
+    test('no-op for same day or a day without a plan', () {
+      expect(movePlannedDay(days, a, a), isNull);
+      expect(movePlannedDay(days, b, c), isNull);
+    });
+  });
 }

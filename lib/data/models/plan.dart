@@ -101,6 +101,28 @@ class PlannedDay {
   }
 }
 
+/// Moves the plan of [from] onto [to]. If [to] already has a plan the two
+/// days swap, so nothing is lost. Returns null when [from] has no plan or
+/// [from] == [to]. The result is sorted by date.
+List<PlannedDay>? movePlannedDay(
+  List<PlannedDay> days,
+  DateTime from,
+  DateTime to,
+) {
+  if (from == to) return null;
+  final src = days.where((d) => d.date == from).firstOrNull;
+  if (src == null) return null;
+  final dst = days.where((d) => d.date == to).firstOrNull;
+  final out = [
+    for (final d in days)
+      if (d.date != from && d.date != to) d,
+    PlannedDay(to, src.groups),
+    if (dst != null) PlannedDay(from, dst.groups),
+  ];
+  out.sort((a, b) => a.date.compareTo(b.date));
+  return out;
+}
+
 enum GoalMode {
   cut('cut', '減量', 'Cut'),
   maintain('maintain', '維持', 'Maintain'),

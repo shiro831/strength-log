@@ -20,6 +20,7 @@ class HistoryCalendar extends StatefulWidget {
     this.muscles = const {},
     this.planned = const {},
     this.onEditDay,
+    this.onMoveDay,
     this.futureMonths = 0,
     this.now,
   });
@@ -41,6 +42,10 @@ class HistoryCalendar extends StatefulWidget {
   /// Called when a day that is today or later (and not yet trained) is
   /// tapped, so the owner can edit its plan. Null = those days are inert.
   final ValueChanged<DateTime>? onEditDay;
+
+  /// Called when a planned day is long-pressed and dropped on another day
+  /// (today or later, not trained). Null = dragging is off.
+  final void Function(DateTime from, DateTime to)? onMoveDay;
 
   /// How many months after the current one can be browsed (for planning).
   final int futureMonths;
@@ -158,8 +163,8 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 t.tr(
-                  '今日以降の日付をタップすると予定を編集できます',
-                  'Tap today or a later day to edit its plan',
+                  '日付をタップで予定を編集、予定日を長押ししてドラッグで移動',
+                  'Tap a day to edit; long-press a planned day and drag to move',
                 ),
                 key: const Key('cal_edit_hint'),
                 style: const TextStyle(
@@ -182,7 +187,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     final isToday = date == today;
     final isSel = widget.selected == date;
     final future = date.isAfter(today);
-    return GestureDetector(
+    final cell = GestureDetector(
       key: Key('cal_day_$day'),
       behavior: HitTestBehavior.opaque,
       onTap: trained
@@ -260,6 +265,57 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
               ),
           ],
         ),
+      ),
+    );
+
+    final move = widget.onMoveDay;
+    if (move == null) return cell;
+    final canDrop = !trained && !date.isBefore(today);
+    Widget result = cell;
+    if (isPlanned) {
+      result = LongPressDraggable<DateTime>(
+        key: Key('cal_drag_$day'),
+        data: date,
+        delay: const Duration(milliseconds: 250),
+        feedback: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: 44,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppTheme.primarySoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.primary, width: 2),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.fitness_center,
+                  color: AppTheme.primary,
+                  size: 18,
+                ),
+                MuscleLabel(groups: plannedGroups, ja: widget.t.ja),
+              ],
+            ),
+          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.3, child: cell),
+        child: cell,
+      );
+    }
+    return DragTarget<DateTime>(
+      key: Key('cal_drop_$day'),
+      onWillAcceptWithDetails: (d) => canDrop && d.data != date,
+      onAcceptWithDetails: (d) => move(d.data, date),
+      builder: (context, candidates, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: candidates.isNotEmpty
+              ? AppTheme.primary.withValues(alpha: 0.12)
+              : null,
+        ),
+        child: result,
       ),
     );
   }

@@ -247,13 +247,9 @@ class _PlateLoaderState extends State<PlateLoader> {
               ],
             ),
           ),
-          if (widget.weightRow != null) ...[
-            const SizedBox(height: 6),
-            widget.weightRow!,
-          ],
           // Fixed-height status line so the buttons below never jump.
           SizedBox(
-            height: 22,
+            height: 20,
             child: Align(
               alignment: Alignment.topLeft,
               child: Padding(
@@ -282,23 +278,14 @@ class _PlateLoaderState extends State<PlateLoader> {
                           color: AppTheme.warningAmber,
                         ),
                       )
-                    : _stack.isEmpty
-                    ? Text(
-                        t.tr('バーのみ', 'Bar only'),
-                        key: Key('plate_empty_$index'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.textMedium,
-                        ),
-                      )
                     : const SizedBox.shrink(),
               ),
             ),
           ),
-          const SizedBox(height: 2),
           Wrap(
             spacing: 6,
             runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final p in plates)
                 ActionChip(
@@ -315,6 +302,7 @@ class _PlateLoaderState extends State<PlateLoader> {
                 visualDensity: VisualDensity.compact,
                 onPressed: reset,
               ),
+              if (widget.weightRow != null) widget.weightRow!,
             ],
           ),
         ],

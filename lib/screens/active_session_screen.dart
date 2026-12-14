@@ -369,6 +369,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
     final isDumbbell = def?.equipment == Equipment.dumbbell && !isBw;
     final step = unit == WeightUnit.kg ? 2.5 : 5.0; // display units
     final weightNudge = _WeightNudge(
+      compact: isBarbell,
       keyPrefix: 'w_${widget.index}',
       label: '${t.weight} (${unit.label})',
       stepText: '${formatWeight(displayToKg(step, unit), unit)} ${unit.label}',
@@ -655,7 +656,7 @@ class _LoggedSetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.read<SessionController>();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(
         children: [
           Container(
@@ -686,6 +687,9 @@ class _LoggedSetRow extends StatelessWidget {
             key: Key('del_set_${exerciseIndex}_$setIndex'),
             tooltip: t.deleteSet,
             icon: const Icon(Icons.close, size: 18),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 30),
             onPressed: () => c.deleteSet(exerciseIndex, setIndex),
           ),
         ],
@@ -702,8 +706,10 @@ class _WeightNudge extends StatelessWidget {
     required this.stepText,
     required this.onMinus,
     required this.onPlus,
+    this.compact = false,
   });
 
+  final bool compact;
   final String keyPrefix;
   final String label;
   final String stepText;
@@ -712,6 +718,34 @@ class _WeightNudge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      // No label: just  [-]  2.5 kg  [+]  so it fits beside the plate buttons.
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton.filledTonal(
+            key: Key('${keyPrefix}_minus'),
+            onPressed: onMinus,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.remove),
+          ),
+          SizedBox(
+            width: 58,
+            child: Text(
+              stepText,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
+            ),
+          ),
+          IconButton.filledTonal(
+            key: Key('${keyPrefix}_plus'),
+            onPressed: onPlus,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(

@@ -4,6 +4,7 @@ import '../data/dumbbell_calc.dart';
 import '../data/models/taxonomy.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import 'chip_scroller.dart';
 
 String _fmt(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
@@ -32,27 +33,10 @@ class DumbbellPicker extends StatefulWidget {
 }
 
 class _DumbbellPickerState extends State<DumbbellPicker> {
-  late int _page = dumbbellPageFor(
-    kgToDisplay(widget.weightKg, widget.unit),
-    widget.unit,
-  );
-
-  @override
-  void didUpdateWidget(DumbbellPicker old) {
-    super.didUpdateWidget(old);
-    if (old.unit != widget.unit) {
-      _page = dumbbellPageFor(
-        kgToDisplay(widget.weightKg, widget.unit),
-        widget.unit,
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final unit = widget.unit;
-    final pages = dumbbellPages(unit);
-    final page = _page.clamp(0, pages.length - 1);
+    final weights = dumbbellWeights(unit);
     final current = kgToDisplay(widget.weightKg, unit);
     final i = widget.index;
 
@@ -101,92 +85,16 @@ class _DumbbellPickerState extends State<DumbbellPicker> {
             const SizedBox(width: 8),
           ],
         ),
-        GridView.count(
-          crossAxisCount: 6,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-          childAspectRatio: 1.25,
-          children: [
-            for (final w in pages[page])
-              _chip(
-                key: Key('db_${i}_${_fmt(w)}'),
-                label: _fmt(w),
-                selected: (w - current).abs() < 0.01,
-                onTap: () => widget.onWeightChanged(
-                  ((displayToKg(w, unit)) * 1000).round() / 1000,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: Key('db_lighter_$i'),
-                onPressed: page > 0
-                    ? () => setState(() => _page = page - 1)
-                    : null,
-                icon: const Icon(Icons.chevron_left),
-                label: Text(widget.t.tr('軽く', 'Lighter')),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                '${page + 1} / ${pages.length}',
-                key: Key('db_page_$i'),
-                style: const TextStyle(color: AppTheme.textMedium),
-              ),
-            ),
-            Expanded(
-              child: OutlinedButton.icon(
-                key: Key('db_heavier_$i'),
-                onPressed: page < pages.length - 1
-                    ? () => setState(() => _page = page + 1)
-                    : null,
-                icon: const Icon(Icons.chevron_right),
-                iconAlignment: IconAlignment.end,
-                label: Text(widget.t.tr('重く', 'Heavier')),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _chip({
-    required Key key,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: selected ? AppTheme.primaryOrange : Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: selected ? AppTheme.primaryOrange : Colors.black26,
-        ),
-      ),
-      child: InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: selected ? Colors.white : null,
-            ),
+        ChipScroller(
+          key: ValueKey('db_scroll_${i}_${unit.name}'),
+          keyPrefix: 'db_$i',
+          labels: [for (final w in weights) _fmt(w)],
+          selectedIndex: dumbbellIndexOf(current, unit),
+          onSelected: (k) => widget.onWeightChanged(
+            (displayToKg(weights[k], unit) * 1000).round() / 1000,
           ),
         ),
-      ),
+      ],
     );
   }
 }

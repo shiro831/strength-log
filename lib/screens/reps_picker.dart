@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
-import '../theme/app_theme.dart';
 import 'chip_scroller.dart';
+import 'section_label.dart';
 
 /// Reps offered, in one scrolling row.
 const repsOptions = <int>[
@@ -37,10 +37,10 @@ class _RepsPickerState extends State<RepsPicker> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(
-            widget.t.reps,
-            style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SectionLabel(widget.t.reps),
           ),
         ),
         ChipScroller(

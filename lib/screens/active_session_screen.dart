@@ -17,6 +17,7 @@ import 'one_rm_badge.dart';
 import 'dumbbell_picker.dart';
 import 'plate_loader.dart';
 import 'reps_picker.dart';
+import 'section_label.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
   const ActiveSessionScreen({super.key});
@@ -756,7 +757,6 @@ class _ExerciseCardState extends State<_ExerciseCard> {
     final ja = settings.isJa;
     _seed(c);
 
-    final last = c.lastPerformance(widget.exercise.exerciseId);
     final isBw = def?.isBodyweight ?? false;
     final isBarbell = def?.equipment == Equipment.barbell;
     final isDumbbell = def?.equipment == Equipment.dumbbell && !isBw;
@@ -783,6 +783,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Text(
@@ -793,6 +794,16 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                     ),
                   ),
                 ),
+                if (def != null)
+                  Text(
+                    '${t.muscle(def.primary)} · ${t.equip(def.equipment)}',
+                    key: Key('ex_meta_${widget.index}'),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: AppTheme.textMedium,
+                      fontSize: 12,
+                    ),
+                  ),
                 PopupMenuButton<String>(
                   key: Key('ex_menu_${widget.index}'),
                   onSelected: (v) {
@@ -807,38 +818,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 ),
               ],
             ),
-            if (def != null)
-              Text(
-                '${t.muscle(def.primary)} · ${t.equip(def.equipment)}',
-                style: const TextStyle(
-                  color: AppTheme.textMedium,
-                  fontSize: 12,
-                ),
-              ),
-            if (c.targetFor(widget.exercise.exerciseId) case final tg?)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  '${t.tr('目標', 'Target')}: ${tg.targetSets}×${tg.repsMin}-${tg.repsMax}'
-                  '  (${widget.exercise.workingSets.length}/${tg.targetSets})',
-                  key: Key('target_${widget.index}'),
-                  style: const TextStyle(
-                    color: AppTheme.primary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              last == null
-                  ? t.noHistory
-                  : '${t.lastTime}: ${last.sets.map((s) => '${formatWeight(s.weightKg, unit)}×${s.reps}').join('  ')}',
-              key: Key('last_hint_${widget.index}'),
-              style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            const Divider(height: 24),
+            const Divider(height: 16),
             if (isBw)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -854,10 +834,13 @@ class _ExerciseCardState extends State<_ExerciseCard> {
               index: widget.index,
               title: _warmup
                   ? t.warmup
-                  : t.tr(
-                      '${widget.exercise.workingSets.length + 1}セット目',
-                      'Set ${widget.exercise.workingSets.length + 1}',
-                    ),
+                  : () {
+                      final n = widget.exercise.workingSets.length + 1;
+                      final tg = c.targetFor(widget.exercise.exerciseId);
+                      final of = tg == null ? '' : '/${tg.targetSets}';
+                      return t.tr('$n$ofセット目', 'Set $n$of');
+                    }(),
+              target: _warmup ? null : _targetText(c, t, unit, isBw),
               weightText: isBw && _weightKg == 0
                   ? t.tr('自重', 'BW')
                   : formatWeight(_weightKg, unit),
@@ -943,13 +926,8 @@ class _ExerciseCardState extends State<_ExerciseCard> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Text(
-                  '${t.rpe}  ',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textMedium,
-                  ),
-                ),
+                SectionLabel(t.rpe),
+                const SizedBox(width: 8),
                 for (final v in const [7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0])
                   Expanded(
                     child: Padding(
@@ -1003,6 +981,36 @@ class _ExerciseCardState extends State<_ExerciseCard> {
         ),
       ),
     );
+  }
+
+  /// "目標 67.5 kg × 8-12 回": weight from the same set number last time,
+  /// reps from the routine target (or last time). Null when nothing is known.
+  String? _targetText(
+    SessionController c,
+    Strings t,
+    WeightUnit unit,
+    bool bw,
+  ) {
+    final id = widget.exercise.exerciseId;
+    final tg = c.targetFor(id);
+    final last = c.lastPerformance(id);
+    SetEntry? ref;
+    if (last != null && last.sets.isNotEmpty) {
+      final n = widget.exercise.workingSets.length;
+      ref = last.sets[n.clamp(0, last.sets.length - 1)];
+    }
+    if (ref == null && tg == null) return null;
+    final reps = tg != null
+        ? (tg.repsMin == tg.repsMax
+              ? '${tg.repsMin}'
+              : '${tg.repsMin}-${tg.repsMax}')
+        : '${ref!.reps}';
+    final repsLabel = t.tr('回', 'reps');
+    if (ref == null) return '${t.tr('目標', 'Target')} $reps $repsLabel';
+    final w = ref.weightKg == 0 && bw
+        ? t.tr('自重', 'BW')
+        : '${formatWeight(ref.weightKg, unit)} ${unit.label}';
+    return '${t.tr('目標', 'Target')} $w × $reps $repsLabel';
   }
 
   Future<void> _log(SessionController c, Strings t) async {
@@ -1375,6 +1383,7 @@ class _SetBanner extends StatelessWidget {
   const _SetBanner({
     required this.index,
     required this.title,
+    this.target,
     required this.weightText,
     required this.unitLabel,
     required this.reps,
@@ -1386,6 +1395,7 @@ class _SetBanner extends StatelessWidget {
 
   final int index;
   final String title;
+  final String? target;
   final String weightText;
   final String unitLabel;
   final int reps;
@@ -1426,14 +1436,30 @@ class _SetBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            key: Key('set_title_$index'),
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Color(0xE6FFFFFF),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                title,
+                key: Key('set_title_$index'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xE6FFFFFF),
+                ),
+              ),
+              const Spacer(),
+              if (target != null)
+                Text(
+                  target!,
+                  key: Key('set_target_$index'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xCCFFFFFF),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 2),
           Row(

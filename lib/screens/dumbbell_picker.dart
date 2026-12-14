@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+
+import '../data/dumbbell_calc.dart';
+import '../data/models/taxonomy.dart';
+import '../l10n/strings.dart';
+import '../theme/app_theme.dart';
+
+String _fmt(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+/// Tap-to-choose dumbbell weights, two pages switched by "軽く" / "重く".
+class DumbbellPicker extends StatefulWidget {
+  const DumbbellPicker({
+    super.key,
+    required this.index,
+    required this.weightKg,
+    required this.unit,
+    required this.t,
+    required this.onWeightChanged,
+    required this.onTapValue,
+  });
+
+  final int index;
+  final double weightKg;
+  final WeightUnit unit;
+  final Strings t;
+  final ValueChanged<double> onWeightChanged;
+  final VoidCallback onTapValue;
+
+  @override
+  State<DumbbellPicker> createState() => _DumbbellPickerState();
+}
+
+class _DumbbellPickerState extends State<DumbbellPicker> {
+  late int _page = dumbbellPageFor(
+    kgToDisplay(widget.weightKg, widget.unit),
+    widget.unit,
+  );
+
+  @override
+  void didUpdateWidget(DumbbellPicker old) {
+    super.didUpdateWidget(old);
+    if (old.unit != widget.unit) {
+      _page = dumbbellPageFor(
+        kgToDisplay(widget.weightKg, widget.unit),
+        widget.unit,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = widget.unit;
+    final pages = dumbbellPages(unit);
+    final page = _page.clamp(0, pages.length - 1);
+    final current = kgToDisplay(widget.weightKg, unit);
+    final i = widget.index;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: 86,
+              child: Text(
+                '${widget.t.weight} (${unit.label})',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textMedium,
+                ),
+              ),
+            ),
+            Expanded(
+              child: InkWell(
+                key: Key('w_${i}_value'),
+                onTap: widget.onTapValue,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    formatWeight(widget.weightKg, unit),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Keeps the number centred against the label on the left.
+            const SizedBox(width: 86),
+          ],
+        ),
+        GridView.count(
+          crossAxisCount: 4,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 2.1,
+          children: [
+            for (final w in pages[page])
+              _chip(
+                key: Key('db_${i}_${_fmt(w)}'),
+                label: _fmt(w),
+                selected: (w - current).abs() < 0.01,
+                onTap: () => widget.onWeightChanged(
+                  ((displayToKg(w, unit)) * 1000).round() / 1000,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: Key('db_lighter_$i'),
+                onPressed: page > 0
+                    ? () => setState(() => _page = page - 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+                label: Text(widget.t.tr('軽く', 'Lighter')),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                '${page + 1} / ${pages.length}',
+                key: Key('db_page_$i'),
+                style: const TextStyle(color: AppTheme.textMedium),
+              ),
+            ),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: Key('db_heavier_$i'),
+                onPressed: page < pages.length - 1
+                    ? () => setState(() => _page = page + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right),
+                iconAlignment: IconAlignment.end,
+                label: Text(widget.t.tr('重く', 'Heavier')),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _chip({
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: selected ? AppTheme.primaryOrange : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: selected ? AppTheme.primaryOrange : Colors.black26,
+        ),
+      ),
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: selected ? Colors.white : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

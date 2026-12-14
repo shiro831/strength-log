@@ -11,6 +11,7 @@ import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import 'exercise_picker.dart';
+import 'dumbbell_picker.dart';
 import 'plate_loader.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
@@ -365,6 +366,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
     final last = c.lastPerformance(widget.exercise.exerciseId);
     final isBw = def?.isBodyweight ?? false;
     final isBarbell = def?.equipment == Equipment.barbell;
+    final isDumbbell = def?.equipment == Equipment.dumbbell && !isBw;
     final step = unit == WeightUnit.kg ? 2.5 : 5.0; // display units
 
     return Card(
@@ -451,31 +453,54 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   ),
                 ),
               ),
-            _Stepper(
-              keyPrefix: 'w_${widget.index}',
-              label: '${t.weight} (${unit.label})',
-              valueText: formatWeight(_weightKg, unit),
-              onMinus: () => setState(() {
-                final v = kgToDisplay(_weightKg, unit) - step;
-                _weightKg = displayToKg(isBw ? v : (v < 0 ? 0 : v), unit);
-              }),
-              onPlus: () => setState(() {
-                _weightKg = displayToKg(
-                  kgToDisplay(_weightKg, unit) + step,
-                  unit,
-                );
-              }),
-              onTapValue: () async {
-                final v = await _askNumber(
-                  context,
-                  t.weight,
-                  formatWeight(_weightKg, unit),
-                  allowNegative: isBw,
-                  decimal: true,
-                );
-                if (v != null) setState(() => _weightKg = displayToKg(v, unit));
-              },
-            ),
+            if (isDumbbell)
+              DumbbellPicker(
+                index: widget.index,
+                weightKg: _weightKg,
+                unit: unit,
+                t: t,
+                onWeightChanged: (kg) => setState(() => _weightKg = kg),
+                onTapValue: () async {
+                  final v = await _askNumber(
+                    context,
+                    t.weight,
+                    formatWeight(_weightKg, unit),
+                    allowNegative: false,
+                    decimal: true,
+                  );
+                  if (v != null) {
+                    setState(() => _weightKg = displayToKg(v, unit));
+                  }
+                },
+              )
+            else
+              _Stepper(
+                keyPrefix: 'w_${widget.index}',
+                label: '${t.weight} (${unit.label})',
+                valueText: formatWeight(_weightKg, unit),
+                onMinus: () => setState(() {
+                  final v = kgToDisplay(_weightKg, unit) - step;
+                  _weightKg = displayToKg(isBw ? v : (v < 0 ? 0 : v), unit);
+                }),
+                onPlus: () => setState(() {
+                  _weightKg = displayToKg(
+                    kgToDisplay(_weightKg, unit) + step,
+                    unit,
+                  );
+                }),
+                onTapValue: () async {
+                  final v = await _askNumber(
+                    context,
+                    t.weight,
+                    formatWeight(_weightKg, unit),
+                    allowNegative: isBw,
+                    decimal: true,
+                  );
+                  if (v != null) {
+                    setState(() => _weightKg = displayToKg(v, unit));
+                  }
+                },
+              ),
             if (isBarbell) ...[
               Align(
                 alignment: Alignment.centerLeft,

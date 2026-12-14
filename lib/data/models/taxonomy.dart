@@ -21,6 +21,35 @@ enum Muscle {
 
   static Muscle fromId(String id) =>
       Muscle.values.firstWhere((m) => m.id == id, orElse: () => Muscle.chest);
+
+  /// Coarse group used for short labels (calendar, week strip).
+  MuscleGroup get group => switch (this) {
+    Muscle.chest => MuscleGroup.chest,
+    Muscle.back => MuscleGroup.back,
+    Muscle.shoulders => MuscleGroup.shoulders,
+    Muscle.biceps || Muscle.triceps || Muscle.forearms => MuscleGroup.arms,
+    Muscle.quads ||
+    Muscle.hamstrings ||
+    Muscle.glutes ||
+    Muscle.calves => MuscleGroup.legs,
+    Muscle.abs => MuscleGroup.core,
+  };
+}
+
+/// Six coarse body parts with one- or two-character Japanese labels.
+enum MuscleGroup {
+  chest('胸', 'Chest'),
+  back('背中', 'Back'),
+  shoulders('肩', 'Shoulder'),
+  arms('腕', 'Arms'),
+  legs('脚', 'Legs'),
+  core('腹', 'Abs');
+
+  const MuscleGroup(this.ja, this.en);
+  final String ja;
+  final String en;
+
+  String label(bool isJa) => isJa ? ja : en;
 }
 
 enum Equipment {

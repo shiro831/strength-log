@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../data/models/taxonomy.dart';
 import '../data/training_stats.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import 'muscle_label.dart';
 
 /// Top-of-home card: weekly streak, pace, this/last month and a short message.
 class StreakCard extends StatelessWidget {
-  const StreakCard({super.key, required this.stats, required this.t, this.now});
+  const StreakCard({
+    super.key,
+    required this.stats,
+    required this.t,
+    this.now,
+    this.muscles = const {},
+  });
   final TrainingStats stats;
+
+  /// Body parts trained per day (shown under the week's flames).
+  final Map<DateTime, List<MuscleGroup>> muscles;
   final Strings t;
 
   /// Defaults to the current time; injectable for tests.
@@ -200,7 +211,12 @@ class StreakCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _WeekStrip(stats: s, t: t, today: now ?? DateTime.now()),
+          _WeekStrip(
+            stats: s,
+            t: t,
+            today: now ?? DateTime.now(),
+            muscles: muscles,
+          ),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -328,7 +344,13 @@ class _Cell extends StatelessWidget {
 /// Monday..Sunday of this week: a flame on every day with a workout, and
 /// today highlighted.
 class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({required this.stats, required this.t, required this.today});
+  const _WeekStrip({
+    required this.stats,
+    required this.t,
+    required this.today,
+    required this.muscles,
+  });
+  final Map<DateTime, List<MuscleGroup>> muscles;
   final TrainingStats stats;
   final Strings t;
   final DateTime today;
@@ -353,6 +375,13 @@ class _WeekStrip extends StatelessWidget {
                 stats.weekStart.day + i,
               ),
               trained: stats.weekTrained[i],
+              groups: muscles[DateTime(
+                    stats.weekStart.year,
+                    stats.weekStart.month,
+                    stats.weekStart.day + i,
+                  )] ??
+                  const [],
+              ja: t.ja,
               isToday: i == todayIdx,
               isFuture: i > todayIdx,
             ),
@@ -370,7 +399,11 @@ class _DayCell extends StatelessWidget {
     required this.trained,
     required this.isToday,
     required this.isFuture,
+    required this.groups,
+    required this.ja,
   });
+  final List<MuscleGroup> groups;
+  final bool ja;
   final String label;
   final DateTime date;
   final bool trained;
@@ -421,6 +454,8 @@ class _DayCell extends StatelessWidget {
                   ),
                 ),
         ),
+        SizedBox(height: 3),
+        MuscleLabel(key: Key('week_muscle_${date.day}'), groups: trained ? groups : const [], ja: ja),
       ],
     );
   }

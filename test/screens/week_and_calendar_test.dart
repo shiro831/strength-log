@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_app/data/models/taxonomy.dart';
 import 'package:flutter_app/data/models/workout_session.dart';
 import 'package:flutter_app/data/training_stats.dart';
 import 'package:flutter_app/l10n/strings.dart';
@@ -99,5 +100,49 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('muscle labels show under the flames (week strip + calendar)', (
+    tester,
+  ) async {
+    final sessions = [ses(DateTime(2025, 12, 15, 9)), ses(now)];
+    final muscles = {
+      DateTime(2025, 12, 15): [MuscleGroup.chest],
+      DateTime(2025, 12, 17): [MuscleGroup.back, MuscleGroup.arms],
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                StreakCard(
+                  stats: TrainingStats.from(sessions, now),
+                  t: const Strings(true),
+                  now: now,
+                  muscles: muscles,
+                ),
+                HistoryCalendar(
+                  trainedDays: {DateTime(2025, 12, 12)},
+                  muscles: {
+                    DateTime(2025, 12, 12): [MuscleGroup.legs],
+                  },
+                  t: const Strings(true),
+                  month: DateTime(2025, 12, 1),
+                  onMonthChanged: (_) {},
+                  selected: null,
+                  onSelect: (_) {},
+                  now: now,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('胸'), findsOneWidget);
+    expect(find.text('背中·腕'), findsOneWidget);
+    expect(find.text('脚'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

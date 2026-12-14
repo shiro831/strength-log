@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../data/models/taxonomy.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import 'muscle_label.dart';
 
 /// Month calendar (weeks run Monday..Sunday) with a flame on every day that
 /// has a finished workout and today highlighted. Tapping a trained day
@@ -15,6 +17,7 @@ class HistoryCalendar extends StatefulWidget {
     required this.onMonthChanged,
     required this.selected,
     required this.onSelect,
+    this.muscles = const {},
     this.now,
   });
 
@@ -25,6 +28,9 @@ class HistoryCalendar extends StatefulWidget {
 
   /// Dates (year, month, day only) that have a finished workout.
   final Set<DateTime> trainedDays;
+
+  /// Body parts trained per day (shown under the flame).
+  final Map<DateTime, List<MuscleGroup>> muscles;
   final Strings t;
   final DateTime? selected;
   final ValueChanged<DateTime?> onSelect;
@@ -136,7 +142,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
   }
 
   Widget _cell(int day, int daysInMonth, DateTime today) {
-    if (day < 1 || day > daysInMonth) return const SizedBox(height: 40);
+    if (day < 1 || day > daysInMonth) return const SizedBox(height: 54);
     final date = DateTime(_month.year, _month.month, day);
     final trained = widget.trainedDays.contains(date);
     final isToday = date == today;
@@ -147,40 +153,54 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
       behavior: HitTestBehavior.opaque,
       onTap: trained ? () => widget.onSelect(isSel ? null : date) : null,
       child: SizedBox(
-        height: 40,
-        child: Center(
-          child: Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isSel
-                  ? AppTheme.warningAmber.withValues(alpha: 0.30)
-                  : (trained
-                        ? AppTheme.warningAmber.withValues(alpha: 0.14)
-                        : (isToday ? AppTheme.primarySoft : null)),
-              border: isToday
-                  ? Border.all(color: AppTheme.primary, width: 2.5)
-                  : null,
-            ),
-            child: trained
-                ? const Icon(
-                    Icons.local_fire_department,
-                    color: AppTheme.warningAmber,
-                    size: 22,
-                  )
-                : Text(
-                    '$day',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                      color: isToday
-                          ? AppTheme.primary
-                          : (future ? AppTheme.textLight : AppTheme.textMedium),
+        height: 54,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSel
+                    ? AppTheme.warningAmber.withValues(alpha: 0.30)
+                    : (trained
+                          ? AppTheme.warningAmber.withValues(alpha: 0.14)
+                          : (isToday ? AppTheme.primarySoft : null)),
+                border: isToday
+                    ? Border.all(color: AppTheme.primary, width: 2.5)
+                    : null,
+              ),
+              child: trained
+                  ? const Icon(
+                      Icons.local_fire_department,
+                      color: AppTheme.warningAmber,
+                      size: 22,
+                    )
+                  : Text(
+                      '$day',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                        color: isToday
+                            ? AppTheme.primary
+                            : (future
+                                  ? AppTheme.textLight
+                                  : AppTheme.textMedium),
+                      ),
                     ),
-                  ),
-          ),
+            ),
+            if (trained)
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: MuscleLabel(
+                  key: Key('cal_muscle_$day'),
+                  groups: widget.muscles[date] ?? const [],
+                  ja: widget.t.ja,
+                ),
+              ),
+          ],
         ),
       ),
     );

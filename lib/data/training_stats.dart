@@ -1,3 +1,5 @@
+import 'models/exercise_def.dart';
+import 'models/taxonomy.dart';
 import 'models/workout_session.dart';
 import 'strength_calc.dart';
 
@@ -166,4 +168,42 @@ class TrainingStats {
       weekTrained: weekTrained,
     );
   }
+}
+
+/// For every calendar day with a finished workout, the body parts trained that
+/// day (at most [maxGroups], most working sets first). The primary muscle of
+/// each exercise counts; a second group is only listed when it got a real share
+/// of the sets (>= 40% of the top group), so one accessory set doesn't add noise.
+Map<DateTime, List<MuscleGroup>> dayMuscleGroups(
+  Iterable<WorkoutSession> sessions,
+  Map<String, ExerciseDef> defs, {
+  int maxGroups = 2,
+}) {
+  final perDay = <DateTime, Map<MuscleGroup, int>>{};
+  for (final s in sessions) {
+    if (s.isInProgress) continue;
+    final day = DateTime(s.startedAt.year, s.startedAt.month, s.startedAt.day);
+    for (final e in s.exercises) {
+      final def = defs[e.exerciseId];
+      if (def == null) continue;
+      final n = e.workingSets.isNotEmpty ? e.workingSets.length : e.sets.length;
+      if (n == 0) continue;
+      final m = perDay.putIfAbsent(day, () => {});
+      m[def.primary.group] = (m[def.primary.group] ?? 0) + n;
+    }
+  }
+  final out = <DateTime, List<MuscleGroup>>{};
+  perDay.forEach((day, m) {
+    final list = m.entries.toList()
+      ..sort((a, b) {
+        final c = b.value.compareTo(a.value);
+        return c != 0 ? c : a.key.index.compareTo(b.key.index);
+      });
+    final top = list.first.value;
+    out[day] = [
+      for (final e in list)
+        if (e.value * 10 >= top * 4) e.key,
+    ].take(maxGroups).toList();
+  });
+  return out;
 }

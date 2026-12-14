@@ -70,7 +70,11 @@ class TodayScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        StreakCard(stats: TrainingStats.from(sessions, DateTime.now()), t: t),
+        StreakCard(
+          stats: TrainingStats.from(sessions, DateTime.now()),
+          t: t,
+          muscles: dayMuscleGroups(sessions, defs),
+        ),
         const SizedBox(height: 16),
         CompanionCard(
           state: CompanionState.from(

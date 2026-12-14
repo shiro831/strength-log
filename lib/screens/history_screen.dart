@@ -5,6 +5,7 @@ import '../data/app_database.dart';
 import '../data/models/taxonomy.dart';
 import '../data/models/workout_session.dart';
 import '../data/strength_calc.dart';
+import '../data/training_stats.dart';
 import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../session/session_controller.dart';
@@ -50,6 +51,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final children = <Widget>[
       HistoryCalendar(
         trainedDays: trained,
+        muscles: dayMuscleGroups(all, defs),
         t: t,
         month: _month,
         onMonthChanged: (m) => setState(() {

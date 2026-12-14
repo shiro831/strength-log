@@ -36,21 +36,24 @@ class PillChip extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minWidth: 44, minHeight: 32),
             padding: EdgeInsets.fromLTRB(icon == null ? 14 : 8, 0, 14, 0),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[icon!, const SizedBox(width: 6)],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppTheme.textDark,
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[icon!, const SizedBox(width: 6)],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white : AppTheme.textDark,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -5,6 +5,7 @@ import '../data/models/taxonomy.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 import 'equipment_icon.dart';
+import 'pill_chip.dart';
 
 /// Add / edit dialog for a custom exercise. Resolves to the new definition
 /// (keeping [initial]'s id when editing), or null when cancelled.
@@ -30,6 +31,7 @@ class _ExerciseFormDialogState extends State<ExerciseFormDialog> {
   late final TextEditingController _ja;
   late final TextEditingController _en;
   late Muscle _muscle;
+  late Set<Muscle> _secondary;
   late Equipment _equipment;
   late int _rest;
   bool _showError = false;
@@ -41,6 +43,7 @@ class _ExerciseFormDialogState extends State<ExerciseFormDialog> {
     _ja = TextEditingController(text: i?.nameJa ?? '');
     _en = TextEditingController(text: i?.nameEn ?? '');
     _muscle = i?.primary ?? Muscle.chest;
+    _secondary = {...?i?.secondary}..remove(_muscle);
     _equipment = i?.equipment ?? Equipment.barbell;
     _rest = i?.defaultRestSec ?? 90;
   }
@@ -65,6 +68,10 @@ class _ExerciseFormDialogState extends State<ExerciseFormDialog> {
     final nameJa = ja.isEmpty ? en : ja;
     final nameEn = en.isEmpty ? ja : en;
     final i = widget.initial;
+    final secondary = [
+      for (final m in Muscle.values)
+        if (_secondary.contains(m) && m != _muscle) m,
+    ];
     Navigator.pop(
       context,
       i == null
@@ -73,6 +80,7 @@ class _ExerciseFormDialogState extends State<ExerciseFormDialog> {
               nameJa: nameJa,
               nameEn: nameEn,
               primary: _muscle,
+              secondary: secondary,
               equipment: _equipment,
               defaultRestSec: _rest,
               isCustom: true,
@@ -81,6 +89,7 @@ class _ExerciseFormDialogState extends State<ExerciseFormDialog> {
               nameJa: nameJa,
               nameEn: nameEn,
               primary: _muscle,
+              secondary: secondary,
               equipment: _equipment,
               defaultRestSec: _rest,
             ),
@@ -144,7 +153,31 @@ class _ExerciseFormDialogState extends State<ExerciseFormDialog> {
                 for (final m in Muscle.values)
                   DropdownMenuItem(value: m, child: Text(t.muscle(m))),
               ],
-              onChanged: (v) => setState(() => _muscle = v ?? _muscle),
+              onChanged: (v) => setState(() {
+                _muscle = v ?? _muscle;
+                _secondary.remove(_muscle); // can't be both main and assist
+              }),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              t.tr('補助筋 (任意・複数可)', 'Secondary muscles (optional, multiple)'),
+              style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
+            ),
+            const SizedBox(height: 2),
+            Wrap(
+              key: const Key('form_secondary'),
+              children: [
+                for (final m in Muscle.values)
+                  if (m != _muscle)
+                    PillChip(
+                      key: Key('form_sec_${m.id}'),
+                      label: t.muscle(m),
+                      selected: _secondary.contains(m),
+                      onTap: () => setState(() {
+                        if (!_secondary.add(m)) _secondary.remove(m);
+                      }),
+                    ),
+              ],
             ),
             const SizedBox(height: 10),
             Row(

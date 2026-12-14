@@ -166,6 +166,79 @@ void main() {
     expect(result!.id.startsWith('custom_'), isTrue);
   });
 
+  testWidgets('exercise form saves secondary muscles', (tester) async {
+    ExerciseDef? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (ctx) => TextButton(
+            key: const Key('open_form'),
+            onPressed: () async =>
+                result = await showExerciseForm(ctx, t: Strings(true)),
+            child: const Text('x'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open_form')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('custom_name_ja')), 'ディップ風');
+    // primary defaults to chest -> chest has no secondary chip
+    expect(find.byKey(const Key('form_sec_chest')), findsNothing);
+    for (final id in ['triceps', 'shoulders']) {
+      final f = find.byKey(Key('form_sec_$id'));
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('custom_save')));
+    await tester.pumpAndSettle();
+    expect(result!.primary, Muscle.chest);
+    // stored in taxonomy order, no duplicates
+    expect(result!.secondary, [Muscle.shoulders, Muscle.triceps]);
+  });
+
+  testWidgets('changing the main muscle drops it from the secondary set', (
+    tester,
+  ) async {
+    ExerciseDef? result;
+    const initial = ExerciseDef(
+      id: 'custom_y',
+      nameJa: 'Y',
+      nameEn: 'Y',
+      primary: Muscle.chest,
+      secondary: [Muscle.triceps],
+      equipment: Equipment.barbell,
+      isCustom: true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (ctx) => TextButton(
+            key: const Key('open_form'),
+            onPressed: () async => result = await showExerciseForm(
+              ctx,
+              t: Strings(true),
+              initial: initial,
+            ),
+            child: const Text('x'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open_form')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('form_muscle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('上腕三頭筋').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('form_sec_triceps')), findsNothing);
+    await tester.tap(find.byKey(const Key('custom_save')));
+    await tester.pumpAndSettle();
+    expect(result!.primary, Muscle.triceps);
+    expect(result!.secondary, isEmpty);
+  });
+
   testWidgets('exercise list shows icons and filters custom exercises', (
     tester,
   ) async {

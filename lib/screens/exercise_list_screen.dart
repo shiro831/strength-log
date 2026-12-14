@@ -417,7 +417,11 @@ class ExerciseDetailSheet extends StatelessWidget {
                 ),
                 stat(
                   t.tr('推定1RM', 'Est. 1RM'),
-                  best > 0 ? '${formatWeight(best, unit)} ${unit.label}' : '-',
+                  best <= 0
+                      ? '-'
+                      : (e.isBodyweight
+                            ? formatBodyweight(best, unit)
+                            : '${formatWeight(best, unit)} ${unit.label}'),
                   const Key('detail_1rm'),
                 ),
               ],

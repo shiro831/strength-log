@@ -105,3 +105,13 @@ String formatWeight(double kg, WeightUnit unit) {
       .replaceFirst(RegExp(r'0+$'), '')
       .replaceFirst(RegExp(r'\.$'), '');
 }
+
+/// Bodyweight lifts store the ADDED load: 0 -> "BW", 15 -> "BW+15",
+/// -10 (assisted) -> "BW-10". No unit suffix, the unit is a global setting.
+String formatBodyweight(double kg, WeightUnit unit) {
+  final v = kgToDisplay(kg, unit);
+  final rounded = (v * 100).round() / 100;
+  if (rounded == 0) return 'BW';
+  final body = formatWeight(kg.abs(), unit);
+  return rounded < 0 ? 'BW-$body' : 'BW+$body';
+}

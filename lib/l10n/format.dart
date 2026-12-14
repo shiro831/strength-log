@@ -41,5 +41,11 @@ String formatVolume(double kg, WeightUnit unit) {
 /// "1:35" style rest/duration from seconds.
 String formatSeconds(int sec) => formatClock(Duration(seconds: sec));
 
-String formatSetLine(double kg, int reps, WeightUnit unit) =>
-    '${formatWeight(kg, unit)} ${unit.label} × $reps';
+String formatSetLine(
+  double kg,
+  int reps,
+  WeightUnit unit, {
+  bool bodyweight = false,
+}) => bodyweight
+    ? '${formatBodyweight(kg, unit)} × $reps'
+    : '${formatWeight(kg, unit)} ${unit.label} × $reps';

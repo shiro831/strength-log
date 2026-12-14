@@ -24,6 +24,7 @@ class OneRepMaxBadge extends StatelessWidget {
     this.label,
     this.estimateNote,
     this.liveUpdated = false,
+    this.bodyweight = false,
   });
 
   /// Replaces the default "1RM" caption.
@@ -39,10 +40,16 @@ class OneRepMaxBadge extends StatelessWidget {
   final WeightUnit unit;
   final Strings t;
   final double? pendingKg;
+
+  /// Bodyweight lift: values are ADDED loads, shown as BW / BW+15 / BW-10.
+  final bool bodyweight;
   final bool compact;
 
-  String _w(double kg) =>
-      kg == 0 ? t.tr('自重', 'BW') : '${formatWeight(kg, unit)} ${unit.label}';
+  String _w(double kg) => bodyweight
+      ? formatBodyweight(kg, unit)
+      : (kg == 0
+            ? t.tr('自重', 'BW')
+            : '${formatWeight(kg, unit)} ${unit.label}');
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +70,8 @@ class OneRepMaxBadge extends StatelessWidget {
     if (actual != null) {
       main = _w(actual);
     } else if (isEstimate) {
-      main = '${t.tr('約', '~')}${formatWeight(est, unit)} ${unit.label}';
+      main =
+          '${t.tr('約', '~')}${bodyweight ? formatBodyweight(est, unit) : '${formatWeight(est, unit)} ${unit.label}'}';
     } else {
       main = t.tr('データなし', 'no data');
     }
@@ -81,7 +89,7 @@ class OneRepMaxBadge extends StatelessWidget {
     }
     if (actual != null && est > actual + 0.05) {
       notes.add(
-        '${t.tr('推定', 'Est.')} ${formatWeight(est, unit)} ${unit.label}',
+        '${t.tr('推定', 'Est.')} ${bodyweight ? formatBodyweight(est, unit) : '${formatWeight(est, unit)} ${unit.label}'}',
       );
     }
 

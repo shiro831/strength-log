@@ -8,6 +8,7 @@ import '../data/models/exercise_def.dart';
 import '../data/models/taxonomy.dart';
 import '../data/models/workout_session.dart';
 import '../data/strength_calc.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
@@ -659,6 +660,7 @@ class _SetListTab extends StatelessWidget {
                   rm: rm,
                   unit: unit,
                   t: t,
+                  bodyweight: def?.isBodyweight ?? false,
                 ),
                 const SizedBox(height: 6),
                 if (exercise.sets.isEmpty)
@@ -684,6 +686,7 @@ class _SetListTab extends StatelessWidget {
                     number: _workingNumberOf(exercise, i),
                     unit: unit,
                     t: t,
+                    bodyweight: def?.isBodyweight ?? false,
                   ),
               ],
             ),
@@ -884,10 +887,10 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                             );
                     }(),
               target: _warmup ? null : _targetText(c, t, unit, isBw),
-              weightText: isBw && _weightKg == 0
-                  ? t.tr('自重', 'BW')
+              weightText: isBw
+                  ? formatBodyweight(_weightKg, unit)
                   : formatWeight(_weightKg, unit),
-              unitLabel: isBw && _weightKg == 0 ? '' : unit.label,
+              unitLabel: isBw ? '' : unit.label,
               reps: _reps,
               repsLabel: t.tr('レップ', 'reps'),
               leading: isDumbbell
@@ -940,6 +943,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   ),
                   liveUpdated: logged > 0 && pending > logged + 0.0001,
                   compact: true,
+                  bodyweight: isBw,
                 );
               },
             ),
@@ -1057,8 +1061,8 @@ class _ExerciseCardState extends State<_ExerciseCard> {
         : '${ref!.reps}';
     final repsLabel = t.tr('レップ', 'reps');
     if (ref == null) return '${t.tr('目標', 'Target')} $reps $repsLabel';
-    final w = ref.weightKg == 0 && bw
-        ? t.tr('自重', 'BW')
+    final w = bw
+        ? formatBodyweight(ref.weightKg, unit)
         : '${formatWeight(ref.weightKg, unit)} ${unit.label}';
     return '${t.tr('目標', 'Target')} $w × $reps $repsLabel';
   }
@@ -1099,6 +1103,7 @@ class _LoggedSetRow extends StatelessWidget {
     required this.number,
     required this.unit,
     required this.t,
+    this.bodyweight = false,
   });
 
   final int exerciseIndex;
@@ -1107,6 +1112,7 @@ class _LoggedSetRow extends StatelessWidget {
   final int number;
   final WeightUnit unit;
   final Strings t;
+  final bool bodyweight;
 
   @override
   Widget build(BuildContext context) {
@@ -1124,6 +1130,7 @@ class _LoggedSetRow extends StatelessWidget {
           unit: unit,
           t: t,
           controller: c,
+          bodyweight: bodyweight,
         ),
       ),
       child: Padding(
@@ -1148,7 +1155,7 @@ class _LoggedSetRow extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '${formatWeight(set.weightKg, unit)} ${unit.label} × ${set.reps}'
+                '${formatSetLine(set.weightKg, set.reps, unit, bodyweight: bodyweight)}'
                 '${set.rpe != null ? '   @${set.rpe}' : ''}',
                 key: Key('set_${exerciseIndex}_$setIndex'),
                 style: const TextStyle(fontSize: 16),
@@ -1180,7 +1187,10 @@ class _EditSetDialog extends StatefulWidget {
     required this.unit,
     required this.t,
     required this.controller,
+    this.bodyweight = false,
   });
+
+  final bool bodyweight;
 
   final int exerciseIndex;
   final int setIndex;
@@ -1243,7 +1253,12 @@ class _EditSetDialogState extends State<_EditSetDialog> {
                 signed: true,
               ),
               decoration: InputDecoration(
-                labelText: '${t.weight} (${widget.unit.label})',
+                labelText: widget.bodyweight
+                    ? t.tr(
+                        '追加重量 (${widget.unit.label}) ・ 0=BW、マイナス=補助',
+                        'Added (${widget.unit.label}) - 0 = BW, minus = assisted',
+                      )
+                    : '${t.weight} (${widget.unit.label})',
               ),
             ),
             const SizedBox(height: 12),

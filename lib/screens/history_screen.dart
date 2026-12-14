@@ -243,6 +243,8 @@ class SessionDetailScreen extends StatelessWidget {
     final unit = db.settings.unit;
     final t = Strings(db.settings.isJa);
     final set = s.exercises[ei].sets[si];
+    final isBw =
+        db.exerciseMap()[s.exercises[ei].exerciseId]?.isBodyweight ?? false;
     final wC = TextEditingController(text: formatWeight(set.weightKg, unit));
     final rC = TextEditingController(text: '${set.reps}');
     var warm = set.isWarmup;
@@ -262,7 +264,12 @@ class SessionDetailScreen extends StatelessWidget {
                   signed: true,
                 ),
                 decoration: InputDecoration(
-                  labelText: '${t.weight} (${unit.label})',
+                  labelText: isBw
+                      ? t.tr(
+                          '追加重量 (${unit.label}) ・ 0=BW、マイナス=補助',
+                          'Added (${unit.label}) - 0 = BW, minus = assisted',
+                        )
+                      : '${t.weight} (${unit.label})',
                 ),
               ),
               TextField(
@@ -426,6 +433,8 @@ class SessionDetailScreen extends StatelessWidget {
                   s.exercises[ei].exerciseId,
               unit: unit,
               t: t,
+              bodyweight:
+                  defs[s.exercises[ei].exerciseId]?.isBodyweight ?? false,
               onEdit: (si) => _editSet(context, s, ei, si),
               onDelete: (si) => _deleteSet(context, s, ei, si),
             ),
@@ -444,6 +453,7 @@ class _ExerciseBlock extends StatelessWidget {
     required this.t,
     required this.onEdit,
     required this.onDelete,
+    this.bodyweight = false,
   });
 
   final WorkoutSession session;
@@ -451,6 +461,7 @@ class _ExerciseBlock extends StatelessWidget {
   final String name;
   final WeightUnit unit;
   final Strings t;
+  final bool bodyweight;
   final void Function(int) onEdit;
   final void Function(int) onDelete;
 
@@ -509,7 +520,12 @@ class _ExerciseBlock extends StatelessWidget {
                           ),
                           Expanded(
                             child: Text(
-                              formatSetLine(set.weightKg, set.reps, unit) +
+                              formatSetLine(
+                                    set.weightKg,
+                                    set.reps,
+                                    unit,
+                                    bodyweight: bodyweight,
+                                  ) +
                                   (set.rpe == null
                                       ? ''
                                       : '  @${set.rpe!.toStringAsFixed(set.rpe! % 1 == 0 ? 0 : 1)}'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_database.dart';
+import '../data/models/plan.dart';
 import '../data/models/taxonomy.dart';
 import '../data/models/workout_session.dart';
 import '../data/strength_calc.dart';
@@ -29,6 +30,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   static DateTime _d(DateTime x) => DateTime(x.year, x.month, x.day);
 
+  Future<void> _editPlan(
+    BuildContext context,
+    AppDatabase db,
+    Strings t,
+    DateTime date,
+  ) async {
+    final days = db.plannedDays();
+    final current = days.where((x) => x.date == date).firstOrNull;
+    final result = await showModalBottomSheet<List<MuscleGroup>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => PlanDaySheet(date: date, initial: current?.groups, t: t),
+    );
+    if (result == null) return; // dismissed
+    final rest = [
+      for (final x in days)
+        if (x.date != date) x,
+    ];
+    if (result.isNotEmpty) rest.add(PlannedDay(date, result));
+    rest.sort((a, b) => a.date.compareTo(b.date));
+    await db.savePlannedDays(rest);
+  }
+
   @override
   Widget build(BuildContext context) {
     final db = context.watch<AppDatabase>();
@@ -55,6 +80,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
         trainedDays: trained,
         muscles: dayMuscleGroups(all, defs),
         planned: {for (final d in db.plannedDays()) d.date: d.groups},
+        futureMonths: 3,
+        onEditDay: (d) => _editPlan(context, db, t, d),
         t: t,
         month: _month,
         onMonthChanged: (m) => setState(() {
@@ -478,6 +505,109 @@ class _ExerciseBlock extends StatelessWidget {
                   );
                 },
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet that edits the planned body parts of one future day.
+/// Pops with the chosen parts; an empty list removes the plan for the day.
+class PlanDaySheet extends StatefulWidget {
+  const PlanDaySheet({
+    super.key,
+    required this.date,
+    required this.initial,
+    required this.t,
+  });
+
+  final DateTime date;
+  final List<MuscleGroup>? initial;
+  final Strings t;
+
+  @override
+  State<PlanDaySheet> createState() => _PlanDaySheetState();
+}
+
+class _PlanDaySheetState extends State<PlanDaySheet> {
+  late final Set<MuscleGroup> _sel = {...?widget.initial};
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final d = widget.date;
+    final wd = t.ja
+        ? const ['月', '火', '水', '木', '金', '土', '日'][d.weekday - 1]
+        : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday -
+              1];
+    final title = t.ja
+        ? '${d.month}月${d.day}日($wd)の予定'
+        : '$wd ${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final existing = widget.initial != null;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              key: const Key('plan_day_title'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              t.tr('鍛える部位を選んでください', 'Choose the body parts to train'),
+              style: const TextStyle(fontSize: 13, color: AppTheme.textMedium),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final g in MuscleGroup.values)
+                  FilterChip(
+                    key: Key('plan_day_g_${g.name}'),
+                    label: Text(g.label(t.ja)),
+                    selected: _sel.contains(g),
+                    onSelected: (on) =>
+                        setState(() => on ? _sel.add(g) : _sel.remove(g)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                if (existing)
+                  TextButton(
+                    key: const Key('plan_day_remove'),
+                    onPressed: () =>
+                        Navigator.of(context).pop(const <MuscleGroup>[]),
+                    child: Text(
+                      t.tr('この日の予定を削除', 'Remove'),
+                      style: const TextStyle(color: AppTheme.errorRed),
+                    ),
+                  ),
+                const Spacer(),
+                FilledButton(
+                  key: const Key('plan_day_save'),
+                  onPressed: _sel.isEmpty
+                      ? null
+                      : () => Navigator.of(context).pop([
+                          for (final g in MuscleGroup.values)
+                            if (_sel.contains(g)) g,
+                        ]),
+                  child: Text(t.tr('保存', 'Save')),
+                ),
+              ],
+            ),
           ],
         ),
       ),

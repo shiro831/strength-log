@@ -19,6 +19,8 @@ class HistoryCalendar extends StatefulWidget {
     required this.onSelect,
     this.muscles = const {},
     this.planned = const {},
+    this.onEditDay,
+    this.futureMonths = 0,
     this.now,
   });
 
@@ -35,6 +37,13 @@ class HistoryCalendar extends StatefulWidget {
 
   /// Proposed training days from the plan (shown until they are trained).
   final Map<DateTime, List<MuscleGroup>> planned;
+
+  /// Called when a day that is today or later (and not yet trained) is
+  /// tapped, so the owner can edit its plan. Null = those days are inert.
+  final ValueChanged<DateTime>? onEditDay;
+
+  /// How many months after the current one can be browsed (for planning).
+  final int futureMonths;
   final Strings t;
   final DateTime? selected;
   final ValueChanged<DateTime?> onSelect;
@@ -68,7 +77,11 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     final monthCount = widget.trainedDays
         .where((d) => d.year == _month.year && d.month == _month.month)
         .length;
-    final thisMonth = DateTime(today.year, today.month, 1);
+    final lastMonth = DateTime(
+      today.year,
+      today.month + widget.futureMonths,
+      1,
+    );
 
     return Container(
       key: const Key('history_calendar'),
@@ -110,7 +123,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
               IconButton(
                 key: const Key('cal_next'),
                 icon: const Icon(Icons.chevron_right),
-                onPressed: _month.isBefore(thisMonth) ? () => _shift(1) : null,
+                onPressed: _month.isBefore(lastMonth) ? () => _shift(1) : null,
               ),
             ],
           ),
@@ -140,6 +153,21 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                   ),
               ],
             ),
+          if (widget.onEditDay != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.tr(
+                  '今日以降の日付をタップすると予定を編集できます',
+                  'Tap today or a later day to edit its plan',
+                ),
+                key: const Key('cal_edit_hint'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppTheme.textMedium,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -157,7 +185,11 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     return GestureDetector(
       key: Key('cal_day_$day'),
       behavior: HitTestBehavior.opaque,
-      onTap: trained ? () => widget.onSelect(isSel ? null : date) : null,
+      onTap: trained
+          ? () => widget.onSelect(isSel ? null : date)
+          : (widget.onEditDay != null && !date.isBefore(today)
+                ? () => widget.onEditDay!(date)
+                : null),
       child: SizedBox(
         height: 54,
         child: Column(

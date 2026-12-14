@@ -554,7 +554,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                     color: AppTheme.textMedium,
                   ),
                 ),
-                for (final v in const [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+                for (final v in const [7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0])
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.only(right: 4),
@@ -563,7 +563,9 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                         label: SizedBox(
                           width: double.infinity,
                           child: Text(
-                            v.toStringAsFixed(0),
+                            v == v.roundToDouble()
+                                ? v.toStringAsFixed(0)
+                                : v.toString(),
                             textAlign: TextAlign.center,
                           ),
                         ),

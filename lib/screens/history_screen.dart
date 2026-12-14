@@ -9,20 +9,63 @@ import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
+import 'history_calendar.dart';
 import 'today_screen.dart';
 
-class HistoryScreen extends StatelessWidget {
+class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
+
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  DateTime? _day; // calendar filter
+
+  static DateTime _d(DateTime x) => DateTime(x.year, x.month, x.day);
 
   @override
   Widget build(BuildContext context) {
     final db = context.watch<AppDatabase>();
     final s = db.settings;
     final t = Strings(s.isJa);
-    final sessions = db.finishedSessions();
+    final all = db.finishedSessions();
     final defs = db.exerciseMap();
+    final trained = {for (final x in all) _d(x.startedAt)};
+    // A filter pointing at a day that no longer has workouts (deleted) is void.
+    final day = (_day != null && trained.contains(_day)) ? _day : null;
+    final sessions = day == null
+        ? all
+        : all.where((x) => _d(x.startedAt) == day).toList();
 
-    final children = <Widget>[];
+    final children = <Widget>[
+      HistoryCalendar(
+        trainedDays: trained,
+        t: t,
+        selected: day,
+        onSelect: (d) => setState(() => _day = d),
+      ),
+    ];
+    if (day != null) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InputChip(
+              key: const Key('cal_filter_chip'),
+              label: Text(
+                t.tr(
+                  '${day.month}月${day.day}日の記録',
+                  'Workouts on ${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
+                ),
+              ),
+              onDeleted: () => setState(() => _day = null),
+            ),
+          ),
+        ),
+      );
+    }
     String? lastMonth;
     for (final x in sessions) {
       final label = s.isJa
@@ -47,21 +90,27 @@ class HistoryScreen extends StatelessWidget {
         SessionTile(session: x, defs: defs, unit: s.unit, ja: s.isJa),
       );
     }
+    if (all.isEmpty) {
+      children.add(
+        Padding(
+          key: const Key('history_empty'),
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Text(
+              t.tr('まだ記録がありません', 'No workouts yet'),
+              style: const TextStyle(color: AppTheme.textMedium),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(t.tr('履歴', 'History'))),
-      body: sessions.isEmpty
-          ? Center(
-              key: const Key('history_empty'),
-              child: Text(
-                t.tr('まだ記録がありません', 'No workouts yet'),
-                style: const TextStyle(color: AppTheme.textMedium),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              children: children,
-            ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: children,
+      ),
     );
   }
 }

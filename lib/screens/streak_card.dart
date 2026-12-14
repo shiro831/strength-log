@@ -6,9 +6,12 @@ import '../theme/app_theme.dart';
 
 /// Top-of-home card: weekly streak, pace, this/last month and a short message.
 class StreakCard extends StatelessWidget {
-  const StreakCard({super.key, required this.stats, required this.t});
+  const StreakCard({super.key, required this.stats, required this.t, this.now});
   final TrainingStats stats;
   final Strings t;
+
+  /// Defaults to the current time; injectable for tests.
+  final DateTime? now;
 
   String _pace() {
     final p = stats.paceSessionsPerWeek;
@@ -162,6 +165,8 @@ class StreakCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          _WeekStrip(stats: s, t: t, today: now ?? DateTime.now()),
+          const SizedBox(height: 14),
           Row(
             children: [
               _Cell(
@@ -283,4 +288,105 @@ class _Cell extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Monday..Sunday of this week: a flame on every day with a workout, and
+/// today highlighted.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.stats, required this.t, required this.today});
+  final TrainingStats stats;
+  final Strings t;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = t.ja
+        ? const ['月', '火', '水', '木', '金', '土', '日']
+        : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final todayIdx = today.weekday - 1;
+    return Row(
+      key: const Key('week_strip'),
+      children: [
+        for (var i = 0; i < 7; i++)
+          Expanded(
+            child: _DayCell(
+              key: Key('week_day_$i'),
+              label: names[i],
+              date: DateTime(
+                stats.weekStart.year,
+                stats.weekStart.month,
+                stats.weekStart.day + i,
+              ),
+              trained: stats.weekTrained[i],
+              isToday: i == todayIdx,
+              isFuture: i > todayIdx,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    super.key,
+    required this.label,
+    required this.date,
+    required this.trained,
+    required this.isToday,
+    required this.isFuture,
+  });
+  final String label;
+  final DateTime date;
+  final bool trained;
+  final bool isToday;
+  final bool isFuture;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color circle = trained
+        ? AppTheme.warningAmber.withValues(alpha: 0.16)
+        : Colors.transparent;
+    return Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+            color: isToday ? AppTheme.primary : AppTheme.textMedium,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isToday && !trained ? AppTheme.primarySoft : circle,
+            border: isToday
+                ? Border.all(color: AppTheme.primary, width: 2.5)
+                : null,
+          ),
+          child: trained
+              ? const Icon(
+                  Icons.local_fire_department,
+                  color: AppTheme.warningAmber,
+                  size: 24,
+                )
+              : Text(
+                  '${date.day}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                    color: isToday
+                        ? AppTheme.primary
+                        : (isFuture ? AppTheme.textLight : AppTheme.textMedium),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
 }

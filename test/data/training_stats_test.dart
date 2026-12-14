@@ -116,4 +116,14 @@ void main() {
     expect(st.bestStreakWeeks, 4);
     expect(st.streakWeeks, 1);
   });
+
+  test('weekTrained marks each trained day Mon..Sun of this week only', () {
+    final st = TrainingStats.from([
+      s(DateTime(2025, 12, 15, 9)), // Mon (this week)
+      s(DateTime(2025, 12, 17, 7)), // Wed = today
+      s(DateTime(2025, 12, 14, 20)), // Sun of LAST week -> not shown
+    ], now);
+    expect(st.weekStart, DateTime(2025, 12, 15));
+    expect(st.weekTrained, [true, false, true, false, false, false, false]);
+  });
 }

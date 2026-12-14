@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/strings.dart';
+import '../theme/app_theme.dart';
+
+/// Month calendar (weeks run Monday..Sunday) with a flame on every day that
+/// has a finished workout and today highlighted. Tapping a trained day
+/// reports it through [onSelect]; tapping the selected day again clears it.
+class HistoryCalendar extends StatefulWidget {
+  const HistoryCalendar({
+    super.key,
+    required this.trainedDays,
+    required this.t,
+    required this.selected,
+    required this.onSelect,
+    this.now,
+  });
+
+  /// Dates (year, month, day only) that have a finished workout.
+  final Set<DateTime> trainedDays;
+  final Strings t;
+  final DateTime? selected;
+  final ValueChanged<DateTime?> onSelect;
+  final DateTime? now;
+
+  @override
+  State<HistoryCalendar> createState() => _HistoryCalendarState();
+}
+
+class _HistoryCalendarState extends State<HistoryCalendar> {
+  late DateTime _month; // first day of the shown month
+
+  DateTime get _today => widget.now ?? DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _month = DateTime(_today.year, _today.month, 1);
+  }
+
+  void _shift(int d) =>
+      setState(() => _month = DateTime(_month.year, _month.month + d, 1));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final today = DateTime(_today.year, _today.month, _today.day);
+    final names = t.ja
+        ? const ['月', '火', '水', '木', '金', '土', '日']
+        : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final lead = _month.weekday - 1; // blanks before the 1st
+    final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
+    final rows = ((lead + daysInMonth) / 7).ceil();
+    final title = t.ja
+        ? '${_month.year}年${_month.month}月'
+        : '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
+    final monthCount = widget.trainedDays
+        .where((d) => d.year == _month.year && d.month == _month.month)
+        .length;
+    final thisMonth = DateTime(today.year, today.month, 1);
+
+    return Container(
+      key: const Key('history_calendar'),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+      decoration: AppTheme.cardDecoration(),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const Key('cal_prev'),
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => _shift(-1),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      title,
+                      key: const Key('cal_title'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                    Text(
+                      t.tr('トレーニング $monthCount日', '$monthCount workout days'),
+                      key: const Key('cal_count'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: const Key('cal_next'),
+                icon: const Icon(Icons.chevron_right),
+                onPressed: _month.isBefore(thisMonth) ? () => _shift(1) : null,
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              for (final n in names)
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      n,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textMedium,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (var r = 0; r < rows; r++)
+            Row(
+              children: [
+                for (var c = 0; c < 7; c++)
+                  Expanded(
+                    child: _cell(r * 7 + c - lead + 1, daysInMonth, today),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(int day, int daysInMonth, DateTime today) {
+    if (day < 1 || day > daysInMonth) return const SizedBox(height: 40);
+    final date = DateTime(_month.year, _month.month, day);
+    final trained = widget.trainedDays.contains(date);
+    final isToday = date == today;
+    final isSel = widget.selected == date;
+    final future = date.isAfter(today);
+    return GestureDetector(
+      key: Key('cal_day_$day'),
+      behavior: HitTestBehavior.opaque,
+      onTap: trained ? () => widget.onSelect(isSel ? null : date) : null,
+      child: SizedBox(
+        height: 40,
+        child: Center(
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isSel
+                  ? AppTheme.warningAmber.withValues(alpha: 0.30)
+                  : (trained
+                        ? AppTheme.warningAmber.withValues(alpha: 0.14)
+                        : (isToday ? AppTheme.primarySoft : null)),
+              border: isToday
+                  ? Border.all(color: AppTheme.primary, width: 2.5)
+                  : null,
+            ),
+            child: trained
+                ? const Icon(
+                    Icons.local_fire_department,
+                    color: AppTheme.warningAmber,
+                    size: 22,
+                  )
+                : Text(
+                    '$day',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                      color: isToday
+                          ? AppTheme.primary
+                          : (future ? AppTheme.textLight : AppTheme.textMedium),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}

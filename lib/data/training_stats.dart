@@ -27,6 +27,8 @@ class TrainingStats {
     required this.message,
     required this.daysLeftInWeek,
     required this.totalSessions,
+    required this.weekStart,
+    required this.weekTrained,
   });
 
   /// Consecutive trained weeks ending with this week (or last week while this
@@ -45,6 +47,11 @@ class TrainingStats {
   /// Days remaining in this week including today (7 on Monday, 1 on Sunday).
   final int daysLeftInWeek;
   final int totalSessions;
+
+  /// Monday 00:00 of the current week, and for Mon..Sun whether a finished
+  /// session started that day. Today's slot is `now.weekday - 1`.
+  final DateTime weekStart;
+  final List<bool> weekTrained;
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -114,6 +121,13 @@ class TrainingStats {
     final trainedToday = done.any((s) => _day(s.startedAt) == today);
     final daysLeft = 7 - (now.weekday - DateTime.monday);
     final thisWeekCount = count(curKey);
+    final weekStart = startOfWeek(now);
+    final weekTrained = List<bool>.filled(7, false);
+    for (final s in done) {
+      if (key(s.startedAt) == curKey) {
+        weekTrained[s.startedAt.weekday - 1] = true;
+      }
+    }
 
     final PaceMessage msg;
     if (done.isEmpty) {
@@ -143,6 +157,8 @@ class TrainingStats {
       message: msg,
       daysLeftInWeek: daysLeft,
       totalSessions: done.length,
+      weekStart: DateTime(weekStart.year, weekStart.month, weekStart.day),
+      weekTrained: weekTrained,
     );
   }
 }

@@ -23,6 +23,7 @@ class OneRepMaxBadge extends StatelessWidget {
     this.compact = false,
     this.label,
     this.estimateNote,
+    this.liveUpdated = false,
   });
 
   /// Replaces the default "1RM" caption.
@@ -30,6 +31,9 @@ class OneRepMaxBadge extends StatelessWidget {
 
   /// Replaces the default note under an estimated value.
   final String? estimateNote;
+
+  /// True when the set being entered already raises the shown value.
+  final bool liveUpdated;
 
   final OneRepMax rm;
   final WeightUnit unit;
@@ -49,6 +53,7 @@ class OneRepMaxBadge extends StatelessWidget {
     final isEstimate = actual == null && est > 0;
     final shown = actual ?? (est > 0 ? est : null);
     final beats =
+        liveUpdated ||
         pendingKg != null &&
         pendingKg! > 0 &&
         shown != null &&

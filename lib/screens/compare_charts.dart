@@ -125,7 +125,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
 
   String _metricShort(ChartMetric m) => switch (m) {
     ChartMetric.weight => t.tr('重さ', 'Weight'),
-    ChartMetric.reps => t.tr('回数', 'Reps'),
+    ChartMetric.reps => t.tr('レップ数', 'Reps'),
     ChartMetric.oneRm => '1RM',
   };
 
@@ -398,7 +398,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
         const SizedBox(height: 4),
         Text(
           t.tr(
-            '横軸はセット番号(ウォームアップ除く)。左軸=重さ・1RM(推定)、右軸=回数',
+            '横軸はセット番号(ウォームアップ除く)。左軸=重さ・1RM(推定)、右軸=レップ数',
             'X: set number (no warm-ups). Left axis = weight & est. 1RM, right axis = reps',
           ),
           style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),

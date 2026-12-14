@@ -60,8 +60,9 @@ class PlateLoader extends StatefulWidget {
 }
 
 class _PlateLoaderState extends State<PlateLoader> {
-  static const _heights = [104.0, 94.0, 80.0, 64.0, 54.0, 46.0];
-  static const _widths = [22.0, 20.0, 18.0, 16.0, 15.0, 14.0];
+  // Plate height is the same for every weight; only the thickness differs.
+  static const _plateHeight = 56.0;
+  static const _widths = [24.0, 22.0, 19.0, 16.0, 14.0, 12.0];
 
   /// Plates on ONE side in the order they were added (nearest the bar first).
   List<double> _stack = [];
@@ -83,7 +84,7 @@ class _PlateLoaderState extends State<PlateLoader> {
 
   Widget _collar() => Container(
     width: 7,
-    height: 40,
+    height: 34,
     decoration: BoxDecoration(
       color: const Color(0xFF374151),
       borderRadius: BorderRadius.circular(2),
@@ -139,10 +140,10 @@ class _PlateLoaderState extends State<PlateLoader> {
   }
 
   Widget _plateBox(double p, List<double> plates) {
-    final i = plates.indexOf(p).clamp(0, _heights.length - 1);
+    final i = plates.indexOf(p).clamp(0, _widths.length - 1);
     return Container(
       width: _widths[i],
-      height: _heights[i],
+      height: _plateHeight,
       margin: const EdgeInsets.symmetric(horizontal: 1),
       decoration: BoxDecoration(
         color: _plateColor(p, widget.unit),
@@ -214,7 +215,7 @@ class _PlateLoaderState extends State<PlateLoader> {
           // ---- illustration: plates on both sides of the bar (tap = remove)
           Container(
             key: Key('bar_${index}_${_fmt(bar)}'),
-            height: 116,
+            height: 68,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
               color: Colors.white,

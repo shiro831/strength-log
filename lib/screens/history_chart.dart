@@ -52,7 +52,7 @@ class _SetHistoryChartState extends State<SetHistoryChart> {
   String _name(ChartMetric m) => switch (m) {
     ChartMetric.weight => t.tr('重さ', 'Weight'),
     ChartMetric.oneRm => '1RM',
-    ChartMetric.reps => t.tr('回数', 'Reps'),
+    ChartMetric.reps => t.tr('レップ数', 'Reps'),
   };
 
   double? _val(ChartMetric m, SetEntry? e) {
@@ -312,7 +312,7 @@ class _SetHistoryChartState extends State<SetHistoryChart> {
         const SizedBox(height: 8),
         Text(
           t.tr(
-            '横軸は日付(右端が本日)。左軸=重さ・1RM(推定)、右軸=回数',
+            '横軸は日付(右端が本日)。左軸=重さ・1RM(推定)、右軸=レップ数',
             'X: date (right = today). Left = weight & est. 1RM, right = reps',
           ),
           style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),

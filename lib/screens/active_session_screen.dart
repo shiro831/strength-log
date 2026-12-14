@@ -889,7 +889,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   : formatWeight(_weightKg, unit),
               unitLabel: isBw && _weightKg == 0 ? '' : unit.label,
               reps: _reps,
-              repsLabel: t.tr('回', 'reps'),
+              repsLabel: t.tr('レップ', 'reps'),
               leading: isDumbbell
                   ? DumbbellIcon(
                       key: Key('db_icon_${widget.index}'),
@@ -920,21 +920,28 @@ class _ExerciseCardState extends State<_ExerciseCard> {
               },
             ),
             const SizedBox(height: 8),
-            OneRepMaxBadge(
-              key: Key('one_rm_log_${widget.index}'),
-              // Today's sets only (not past sessions).
-              rm: OneRepMax(
-                estimatedKg: StrengthCalc.bestEstimate(
+            Builder(
+              builder: (context) {
+                // Live: includes the set being entered right now.
+                final logged = StrengthCalc.bestEstimate(
                   widget.exercise.workingSets,
-                ),
-              ),
-              unit: unit,
-              t: t,
-              label: t.tr('今日の推定1RM', "Today's est. 1RM"),
-              estimateNote: t.tr('今日のセットから計算', "Calculated from today's sets"),
-              // live: what the set being entered would be worth
-              pendingKg: _warmup ? null : epley1RM(_weightKg, _reps),
-              compact: true,
+                );
+                final pending = _warmup ? 0.0 : epley1RM(_weightKg, _reps);
+                final live = pending > logged ? pending : logged;
+                return OneRepMaxBadge(
+                  key: Key('one_rm_log_${widget.index}'),
+                  rm: OneRepMax(estimatedKg: live),
+                  unit: unit,
+                  t: t,
+                  label: t.tr('今日の推定1RM', "Today's est. 1RM"),
+                  estimateNote: t.tr(
+                    '今日のセット+入力中の値から計算',
+                    "From today's sets + the set being entered",
+                  ),
+                  liveUpdated: logged > 0 && pending > logged + 0.0001,
+                  compact: true,
+                );
+              },
             ),
             const SizedBox(height: 10),
             if (isDumbbell)
@@ -1048,7 +1055,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
               ? '${tg.repsMin}'
               : '${tg.repsMin}-${tg.repsMax}')
         : '${ref!.reps}';
-    final repsLabel = t.tr('回', 'reps');
+    final repsLabel = t.tr('レップ', 'reps');
     if (ref == null) return '${t.tr('目標', 'Target')} $reps $repsLabel';
     final w = ref.weightKg == 0 && bw
         ? t.tr('自重', 'BW')

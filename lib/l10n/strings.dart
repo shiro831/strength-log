@@ -27,7 +27,7 @@ class Strings {
   String get noExercisesYet =>
       _t('種目を追加して最初のセットを記録しましょう', 'Add an exercise to log your first set');
   String get weight => _t('重さ', 'Weight');
-  String get reps => _t('回数', 'Reps');
+  String get reps => _t('レップ数', 'Reps');
   String get logSet => _t('セットを記録', 'Log set');
   String get warmup => _t('ウォームアップ', 'Warm-up');
   String get warmupShort => _t('W', 'W');

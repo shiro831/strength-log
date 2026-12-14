@@ -40,7 +40,7 @@ class RoutinesScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(32),
                 child: Text(
                   t.tr(
-                    'ルーティンを作ると、種目・セット数・回数・レストを\nまとめて呼び出せます。',
+                    'ルーティンを作ると、種目・セット数・レップ数・レストを\nまとめて呼び出せます。',
                     'Create a routine to load exercises, sets, reps and rest in one tap.',
                   ),
                   textAlign: TextAlign.center,
@@ -430,7 +430,7 @@ class _ItemCard extends StatelessWidget {
               ),
             ),
             _row(
-              t.tr('回数 (最小)', 'Reps (min)'),
+              t.tr('レップ数 (最小)', 'Reps (min)'),
               '${item.repsMin}',
               'rmin',
               () {
@@ -448,7 +448,7 @@ class _ItemCard extends StatelessWidget {
               },
             ),
             _row(
-              t.tr('回数 (最大)', 'Reps (max)'),
+              t.tr('レップ数 (最大)', 'Reps (max)'),
               '${item.repsMax}',
               'rmax',
               () {

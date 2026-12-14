@@ -485,7 +485,7 @@ class _ExerciseProgress extends StatelessWidget {
           ),
         const SizedBox(height: 12),
         Text(
-          t.tr('回数別の自己ベスト', 'Best weight by reps'),
+          t.tr('レップ数別の自己ベスト', 'Best weight by reps'),
           style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
         ),
         const SizedBox(height: 6),
@@ -498,7 +498,7 @@ class _ExerciseProgress extends StatelessWidget {
                 key: Key('rep_pr_$r'),
                 visualDensity: VisualDensity.compact,
                 label: Text(
-                  '$r${t.tr('回', ' reps')}: '
+                  '$r${t.tr('レップ', ' reps')}: '
                   '${formatWeight(pr.bestWeightAtReps[r]!, unit)} ${unit.label}',
                   style: const TextStyle(fontSize: 12),
                 ),

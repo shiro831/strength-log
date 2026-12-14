@@ -132,6 +132,17 @@ class _ProgressScreenState extends State<ProgressScreen> {
               height: 180,
               child: BarChart(
                 BarChartData(
+                  barTouchData: BarTouchData(
+                    touchTooltipData: BarTouchTooltipData(
+                      getTooltipItem: (group, gi, rod, ri) => BarTooltipItem(
+                        '${rod.toY.round()} ${unit.label}',
+                        const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
                   gridData: const FlGridData(show: false),
                   borderData: FlBorderData(show: false),
                   titlesData: FlTitlesData(
@@ -348,6 +359,20 @@ class _LineTrend extends StatelessWidget {
                 );
               },
             ),
+          ),
+        ),
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipItems: (touched) => [
+              for (final s in touched)
+                LineTooltipItem(
+                  s.y.toStringAsFixed(1),
+                  const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
           ),
         ),
         lineBarsData: [

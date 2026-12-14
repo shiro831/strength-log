@@ -57,7 +57,7 @@ void main() {
       expect(find.byKey(const Key('chart_weight')), findsNothing);
       expect(find.byKey(const Key('chart_reps')), findsNothing);
       expect(find.byKey(const Key('chart_rpe')), findsNothing);
-      for (final k in ['weight', 'reps', 'rpe', 'today', 'last', 'best']) {
+      for (final k in ['weight', 'oneRm', 'reps', 'today', 'last', 'best']) {
         expect(find.byKey(Key('toggle_$k')), findsOneWidget, reason: k);
       }
       expect(find.text('前回 (3/3)'), findsOneWidget);
@@ -81,10 +81,10 @@ void main() {
       );
       FilterChip chip(String k) =>
           tester.widget<FilterChip>(find.byKey(Key('toggle_$k')));
-      expect(chip('rpe').selected, isTrue);
-      await tester.tap(find.byKey(const Key('toggle_rpe')));
+      expect(chip('oneRm').selected, isTrue);
+      await tester.tap(find.byKey(const Key('toggle_oneRm')));
       await tester.pump();
-      expect(chip('rpe').selected, isFalse);
+      expect(chip('oneRm').selected, isFalse);
       await tester.tap(find.byKey(const Key('toggle_reps')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('toggle_weight')));
@@ -99,7 +99,6 @@ void main() {
     ) async {
       await pump(tester, charts(today: [s(60, 8, d0)]));
       expect(find.byKey(const Key('compare_no_history')), findsOneWidget);
-      expect(find.byKey(const Key('compare_no_rpe')), findsOneWidget);
       await pump(tester, charts(today: const []));
       expect(find.byKey(const Key('chart_combined')), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -117,12 +116,13 @@ void main() {
       expect(find.text('更新!'), findsNothing);
     });
 
-    testWidgets('no single yet: says so and offers the estimate', (
+    testWidgets('no single yet: shows the computed estimate as the 1RM', (
       tester,
     ) async {
       await pump(tester, badge(const OneRepMax(estimatedKg: 80)));
-      expect(find.text('記録なし'), findsOneWidget);
-      expect(find.textContaining('推定 80 kg'), findsOneWidget);
+      expect(find.text('約80 kg'), findsOneWidget);
+      expect(find.textContaining('推定値'), findsOneWidget);
+      expect(find.text('記録なし'), findsNothing);
     });
 
     testWidgets('pending 1-rep entry that beats the best shows 更新!', (
@@ -133,7 +133,9 @@ void main() {
       await pump(tester, badge(const OneRepMax(actualKg: 100), pending: 100));
       expect(find.text('更新!'), findsNothing);
       await pump(tester, badge(const OneRepMax(estimatedKg: 80), pending: 50));
-      expect(find.text('更新!'), findsOneWidget); // first ever single
+      expect(find.text('更新!'), findsNothing); // below the estimate
+      await pump(tester, badge(const OneRepMax(estimatedKg: 80), pending: 85));
+      expect(find.text('更新!'), findsOneWidget);
     });
   });
 }

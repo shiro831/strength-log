@@ -66,7 +66,7 @@ class _Axis {
   double at(int i) => lo + i * step;
 }
 
-enum _Metric { weight, reps, rpe }
+enum _Metric { weight, oneRm, reps }
 
 enum _Which { today, last, best }
 
@@ -79,13 +79,13 @@ class _Line {
   final List<double?> values;
 }
 
-/// ONE chart that shows weight, reps and RPE together for today / last time /
+/// ONE chart that shows weight, estimated 1RM and reps together for today / last time /
 /// all-time best.
 ///
-///  * colour = what is measured (weight blue, reps orange, RPE green)
+///  * colour = what is measured (weight blue, 1RM green, reps orange)
 ///  * line style + dot shape = which session (today solid + circle,
 ///    last time dashed + square, best dotted + cross)
-///  * left axis = weight, right axis = reps and RPE
+///  * left axis = weight and 1RM (both kg/lb), right axis = reps
 ///  * the chips above switch each metric / session on and off
 class SetComparisonCharts extends StatefulWidget {
   const SetComparisonCharts({
@@ -105,7 +105,7 @@ class SetComparisonCharts extends StatefulWidget {
 
   static const weightColor = Color(0xFF0284C7);
   static const repsColor = Color(0xFFF59E0B);
-  static const rpeColor = Color(0xFF10B981);
+  static const oneRmColor = Color(0xFF10B981);
 
   @override
   State<SetComparisonCharts> createState() => _SetComparisonChartsState();
@@ -120,13 +120,13 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
   static Color _color(_Metric m) => switch (m) {
     _Metric.weight => SetComparisonCharts.weightColor,
     _Metric.reps => SetComparisonCharts.repsColor,
-    _Metric.rpe => SetComparisonCharts.rpeColor,
+    _Metric.oneRm => SetComparisonCharts.oneRmColor,
   };
 
   String _metricShort(_Metric m) => switch (m) {
     _Metric.weight => t.tr('重さ', 'Weight'),
     _Metric.reps => t.tr('回数', 'Reps'),
-    _Metric.rpe => 'RPE',
+    _Metric.oneRm => '1RM',
   };
 
   String _d(DateTime d) => '${d.month}/${d.day}';
@@ -134,7 +134,11 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
   double? _val(_Metric m, SetEntry e) => switch (m) {
     _Metric.weight => (kgToDisplay(e.weightKg, widget.unit) * 10).round() / 10,
     _Metric.reps => e.reps.toDouble(),
-    _Metric.rpe => e.rpe,
+    // Epley estimate for this set (null when it is not meaningful).
+    _Metric.oneRm => () {
+      final v = epley1RM(e.weightKg, e.reps);
+      return v <= 0 ? null : (kgToDisplay(v, widget.unit) * 10).round() / 10;
+    }(),
   };
 
   @override
@@ -173,13 +177,13 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
 
     final weightVals = [
       for (final l in lines)
-        if (l.metric == _Metric.weight)
+        if (l.metric != _Metric.reps)
           for (final v in l.values)
             if (v != null) v,
     ];
     final rightVals = [
       for (final l in lines)
-        if (l.metric != _Metric.weight)
+        if (l.metric == _Metric.reps)
           for (final v in l.values)
             if (v != null) v,
     ];
@@ -188,7 +192,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
         : _Axis.fit(weightVals, minSpan: widget.unit == WeightUnit.kg ? 5 : 10);
     final rAxis = rightVals.isEmpty
         ? null
-        : _Axis.fit(rightVals, minSpan: 2, whole: false);
+        : _Axis.fit(rightVals, minSpan: 4, whole: true);
 
     final maxLen = lines.isEmpty
         ? 2
@@ -280,11 +284,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color:
-                        _metrics.contains(_Metric.rpe) &&
-                            !_metrics.contains(_Metric.reps)
-                        ? SetComparisonCharts.rpeColor
-                        : SetComparisonCharts.repsColor,
+                    color: SetComparisonCharts.repsColor,
                   ),
                 ),
               ),
@@ -343,9 +343,9 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
                     if (l.values[i] != null)
                       FlSpot(
                         (i + 1).toDouble(),
-                        l.metric == _Metric.weight
-                            ? wAxis!.pos(l.values[i]!)
-                            : rAxis!.pos(l.values[i]!),
+                        l.metric == _Metric.reps
+                            ? rAxis!.pos(l.values[i]!)
+                            : wAxis!.pos(l.values[i]!),
                       ),
                 ],
                 isCurved: false,
@@ -394,8 +394,8 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
         const SizedBox(height: 4),
         Text(
           t.tr(
-            '横軸はセット番号(ウォームアップ除く)。左軸=重さ、右軸=回数・RPE',
-            'X: set number (no warm-ups). Left axis = weight, right axis = reps & RPE',
+            '横軸はセット番号(ウォームアップ除く)。左軸=重さ・1RM(推定)、右軸=回数',
+            'X: set number (no warm-ups). Left axis = weight & est. 1RM, right axis = reps',
           ),
           style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
         ),
@@ -455,16 +455,6 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
           ),
         const SizedBox(height: 10),
         SizedBox(key: const Key('chart_combined'), height: 260, child: body),
-        if (!widget.today.any((e) => e.rpe != null) &&
-            _metrics.contains(_Metric.rpe))
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              t.tr('今回はRPEの記録がありません', 'No RPE logged today'),
-              key: const Key('compare_no_rpe'),
-              style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
-            ),
-          ),
       ],
     );
   }

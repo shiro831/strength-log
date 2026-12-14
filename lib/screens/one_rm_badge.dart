@@ -5,8 +5,9 @@ import '../data/strength_calc.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 
-/// "1RM" = the heaviest weight lifted for exactly one rep (a real single, not
-/// an estimate). Updates as soon as a set is logged because the caller passes
+/// "1RM": the heaviest weight actually lifted for exactly one rep. When there
+/// is no real single yet, the Epley estimate from all logged sets is shown
+/// (marked as an estimate). Updates as soon as a set is logged because the caller passes
 /// a [OneRepMax] that already includes today's sets.
 ///
 /// [pendingKg] (log screen only): the weight currently being entered when the
@@ -34,27 +35,36 @@ class OneRepMaxBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actual = rm.actualKg;
+    final est = rm.estimatedKg;
+    // Shown value: the real single if there is one, otherwise the estimate
+    // computed from every logged set (last time, best, today).
+    final isEstimate = actual == null && est > 0;
+    final shown = actual ?? (est > 0 ? est : null);
     final beats =
         pendingKg != null &&
         pendingKg! > 0 &&
-        (actual == null || pendingKg! > actual + 0.0001);
+        (shown == null || pendingKg! > shown + 0.0001);
 
     final String main;
     if (actual != null) {
       main = _w(actual);
+    } else if (isEstimate) {
+      main = '${t.tr('約', '~')}${formatWeight(est, unit)} ${unit.label}';
     } else {
-      main = t.tr('記録なし', 'none yet');
+      main = t.tr('データなし', 'no data');
     }
 
     final notes = <String>[];
-    if (rm.todayKg != null && rm.todayKg != actual) {
+    if (isEstimate) {
+      notes.add(t.tr('推定値(過去の記録から計算)', 'Estimated from your logged sets'));
+    } else if (rm.todayKg != null && rm.todayKg != actual) {
       notes.add('${t.tr('今日', 'Today')} ${_w(rm.todayKg!)}');
     } else if (rm.todayKg != null) {
       notes.add(t.tr('今日更新', 'set today'));
     }
-    if (actual == null && rm.estimatedKg > 0) {
+    if (actual != null && est > actual + 0.05) {
       notes.add(
-        '${t.tr('推定', 'Est.')} ${formatWeight(rm.estimatedKg, unit)} ${unit.label}',
+        '${t.tr('推定', 'Est.')} ${formatWeight(est, unit)} ${unit.label}',
       );
     }
 
@@ -77,7 +87,7 @@ class OneRepMaxBadge extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('1RM(1回で上げた最高重量)', '1RM (heaviest single rep)'),
+                  t.tr('1RM', '1RM'),
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppTheme.textMedium,
@@ -114,9 +124,9 @@ class OneRepMaxBadge extends StatelessWidget {
           Text(
             main,
             style: TextStyle(
-              fontSize: actual == null ? 14 : 20,
+              fontSize: shown == null ? 14 : 20,
               fontWeight: FontWeight.w800,
-              color: actual == null ? AppTheme.textMedium : AppTheme.deepBlue,
+              color: shown == null ? AppTheme.textMedium : AppTheme.deepBlue,
             ),
           ),
         ],

@@ -211,15 +211,6 @@ class _PlateLoaderState extends State<PlateLoader> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            t.tr('バーとプレートで入力', 'Load the bar'),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textMedium,
-            ),
-          ),
-          const SizedBox(height: 8),
           // ---- illustration: plates on both sides of the bar (tap = remove)
           Container(
             key: Key('bar_${index}_${_fmt(bar)}'),
@@ -262,7 +253,7 @@ class _PlateLoaderState extends State<PlateLoader> {
           ],
           // Fixed-height status line so the buttons below never jump.
           SizedBox(
-            height: 34,
+            height: 22,
             child: Align(
               alignment: Alignment.topLeft,
               child: Padding(
@@ -304,11 +295,7 @@ class _PlateLoaderState extends State<PlateLoader> {
               ),
             ),
           ),
-          Text(
-            t.tr('プレートを追加 (左右に1枚ずつ)', 'Add plates (one on each side)'),
-            style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
-          ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           Wrap(
             spacing: 6,
             runSpacing: 6,

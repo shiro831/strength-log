@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import 'history_calendar.dart';
+import 'routines_screen.dart';
 import 'today_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -286,6 +287,14 @@ class SessionDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(formatDate(s.startedAt, st.isJa)),
         actions: [
+          IconButton(
+            key: const Key('session_to_routine'),
+            tooltip: t.tr('ルーティンにする', 'Make routine'),
+            icon: const Icon(Icons.playlist_add),
+            onPressed: s.exercises.isEmpty
+                ? null
+                : () => openRoutineFromSession(context, s),
+          ),
           IconButton(
             key: const Key('delete_session'),
             icon: const Icon(Icons.delete_outline),

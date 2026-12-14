@@ -196,6 +196,24 @@ class AppDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes a custom exercise. Past sessions keep their sets (they only lose
+  /// the nice name), so callers should check [exerciseUsage] first.
+  Future<void> deleteCustomExercise(String id) async {
+    await _custom.delete(id);
+    await _rest.delete(id);
+    notifyListeners();
+  }
+
+  /// Number of finished and running sessions plus routines that use [id].
+  ({int sessions, int routines}) exerciseUsage(String id) => (
+    sessions: allSessions()
+        .where((s) => s.exercises.any((e) => e.exerciseId == id))
+        .length,
+    routines: allRoutines()
+        .where((r) => r.items.any((i) => i.exerciseId == id))
+        .length,
+  );
+
   /// Built-in + custom, with remembered rest overrides applied.
   Map<String, ExerciseDef> exerciseMap() {
     final map = <String, ExerciseDef>{...kBuiltInById};

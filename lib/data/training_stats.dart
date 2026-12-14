@@ -27,6 +27,7 @@ class TrainingStats {
     required this.message,
     required this.daysLeftInWeek,
     required this.totalSessions,
+    required this.totalDays,
     required this.weekStart,
     required this.weekTrained,
   });
@@ -47,6 +48,9 @@ class TrainingStats {
   /// Days remaining in this week including today (7 on Monday, 1 on Sunday).
   final int daysLeftInWeek;
   final int totalSessions;
+
+  /// Number of distinct calendar days with at least one finished workout.
+  final int totalDays;
 
   /// Monday 00:00 of the current week, and for Mon..Sun whether a finished
   /// session started that day. Today's slot is `now.weekday - 1`.
@@ -157,6 +161,7 @@ class TrainingStats {
       message: msg,
       daysLeftInWeek: daysLeft,
       totalSessions: done.length,
+      totalDays: done.map((x) => _day(x.startedAt)).toSet().length,
       weekStart: DateTime(weekStart.year, weekStart.month, weekStart.day),
       weekTrained: weekTrained,
     );

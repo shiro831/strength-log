@@ -11,6 +11,8 @@ import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import '../util/file_io.dart';
+import 'exercise_form.dart';
+import 'exercise_list_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -104,6 +106,57 @@ class SettingsScreen extends StatelessWidget {
                   selected: {st.companion},
                   onSelectionChanged: (v) =>
                       db.saveSettings(st.copyWith(companion: v.first)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _Card(
+            title: t.tr('種目', 'Exercises'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.tr(
+                    '種目一覧の確認や、自分だけの種目の追加・編集ができます。',
+                    'Browse every exercise and add or edit your own.',
+                  ),
+                  style: const TextStyle(
+                    color: AppTheme.textMedium,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('open_exercise_list'),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ExerciseListScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.list_alt),
+                        label: Text(t.tr('種目一覧', 'Exercise list')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('settings_add_exercise'),
+                        onPressed: () async {
+                          final created = await showExerciseForm(context, t: t);
+                          if (created != null) {
+                            await db.saveCustomExercise(created);
+                          }
+                        },
+                        icon: const Icon(Icons.add),
+                        label: Text(t.tr('種目を追加', 'Add exercise')),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

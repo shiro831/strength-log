@@ -147,21 +147,56 @@ class StreakCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (s.bestStreakWeeks > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    t.tr(
-                      '最長 ${s.bestStreakWeeks}週',
-                      'Best ${s.bestStreakWeeks} wk',
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: t.tr('累計 ', 'Total '),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textMedium,
+                            ),
+                          ),
+                          TextSpan(
+                            text: '${s.totalDays}',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primary,
+                            ),
+                          ),
+                          TextSpan(
+                            text: t.tr(' 日', ' days'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                      key: const Key('total_days'),
                     ),
-                    key: const Key('streak_best'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textMedium,
-                    ),
-                  ),
+                    if (s.bestStreakWeeks > 0)
+                      Text(
+                        t.tr(
+                          '最長 ${s.bestStreakWeeks}週',
+                          'Best ${s.bestStreakWeeks} wk',
+                        ),
+                        key: const Key('streak_best'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textMedium,
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 12),

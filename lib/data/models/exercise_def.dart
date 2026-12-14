@@ -39,14 +39,21 @@ class ExerciseDef {
         aliases.any((a) => a.toLowerCase().contains(q));
   }
 
-  ExerciseDef copyWith({int? defaultRestSec}) => ExerciseDef(
+  ExerciseDef copyWith({
+    int? defaultRestSec,
+    String? nameJa,
+    String? nameEn,
+    Muscle? primary,
+    List<Muscle>? secondary,
+    Equipment? equipment,
+  }) => ExerciseDef(
     id: id,
-    nameJa: nameJa,
-    nameEn: nameEn,
+    nameJa: nameJa ?? this.nameJa,
+    nameEn: nameEn ?? this.nameEn,
     aliases: aliases,
-    primary: primary,
-    secondary: secondary,
-    equipment: equipment,
+    primary: primary ?? this.primary,
+    secondary: secondary ?? this.secondary,
+    equipment: equipment ?? this.equipment,
     defaultRestSec: defaultRestSec ?? this.defaultRestSec,
     isCustom: isCustom,
   );

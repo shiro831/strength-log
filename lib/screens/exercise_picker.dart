@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_database.dart';
-import '../data/models/exercise_def.dart';
 import '../data/models/taxonomy.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import 'equipment_icon.dart';
+import 'pill_chip.dart';
+import 'exercise_form.dart';
 
 /// Bottom-sheet picker. Resolves to the chosen exercise id, or null.
 Future<String?> showExercisePicker(BuildContext context) {
@@ -105,22 +107,16 @@ class _ExercisePickerState extends State<_ExercisePicker> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(
-                    label: Text(t.all),
-                    selected: _muscle == null,
-                    onSelected: (_) => setState(() => _muscle = null),
-                  ),
+                PillChip(
+                  label: t.all,
+                  selected: _muscle == null,
+                  onTap: () => setState(() => _muscle = null),
                 ),
                 for (final m in Muscle.values)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: ChoiceChip(
-                      label: Text(t.muscle(m)),
-                      selected: _muscle == m,
-                      onSelected: (_) => setState(() => _muscle = m),
-                    ),
+                  PillChip(
+                    label: t.muscle(m),
+                    selected: _muscle == m,
+                    onTap: () => setState(() => _muscle = m),
                   ),
               ],
             ),
@@ -140,6 +136,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                       final e = list[i];
                       return ListTile(
                         key: Key('pick_${e.id}'),
+                        leading: EquipmentIcon(e.equipment, size: 38),
                         title: Text(e.name(ja)),
                         subtitle: Text(
                           '${t.muscle(e.primary)} · ${t.equip(e.equipment)}'
@@ -158,114 +155,9 @@ class _ExercisePickerState extends State<_ExercisePicker> {
   Future<void> _createCustom(BuildContext context, Strings t) async {
     final db = context.read<AppDatabase>();
     final navigator = Navigator.of(context);
-    final created = await showDialog<ExerciseDef>(
-      context: context,
-      builder: (_) => _CustomExerciseDialog(t: t),
-    );
+    final created = await showExerciseForm(context, t: t);
     if (created == null) return;
     await db.saveCustomExercise(created);
     navigator.pop(created.id);
   }
-}
-
-class _CustomExerciseDialog extends StatefulWidget {
-  const _CustomExerciseDialog({required this.t});
-  final Strings t;
-
-  @override
-  State<_CustomExerciseDialog> createState() => _CustomExerciseDialogState();
-}
-
-class _CustomExerciseDialogState extends State<_CustomExerciseDialog> {
-  final _ja = TextEditingController();
-  final _en = TextEditingController();
-  Muscle _muscle = Muscle.chest;
-  Equipment _equipment = Equipment.barbell;
-  bool _showError = false;
-
-  @override
-  void dispose() {
-    _ja.dispose();
-    _en.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.t;
-    return AlertDialog(
-      title: Text(t.createCustom),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('custom_name_ja'),
-              controller: _ja,
-              decoration: InputDecoration(
-                labelText: t.nameJa,
-                errorText: _showError && _name.isEmpty ? t.nameRequired : null,
-              ),
-            ),
-            TextField(
-              key: const Key('custom_name_en'),
-              controller: _en,
-              decoration: InputDecoration(labelText: t.nameEn),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<Muscle>(
-              initialValue: _muscle,
-              decoration: InputDecoration(labelText: t.primaryMuscle),
-              items: [
-                for (final m in Muscle.values)
-                  DropdownMenuItem(value: m, child: Text(t.muscle(m))),
-              ],
-              onChanged: (v) => setState(() => _muscle = v ?? _muscle),
-            ),
-            DropdownButtonFormField<Equipment>(
-              initialValue: _equipment,
-              decoration: InputDecoration(labelText: t.equipment),
-              items: [
-                for (final e in Equipment.values)
-                  DropdownMenuItem(value: e, child: Text(t.equip(e))),
-              ],
-              onChanged: (v) => setState(() => _equipment = v ?? _equipment),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.cancel),
-        ),
-        TextButton(
-          key: const Key('custom_save'),
-          onPressed: () {
-            if (_name.isEmpty) {
-              setState(() => _showError = true);
-              return;
-            }
-            final ja = _ja.text.trim();
-            final en = _en.text.trim();
-            Navigator.pop(
-              context,
-              ExerciseDef(
-                id: 'custom_${newId()}',
-                nameJa: ja.isEmpty ? en : ja,
-                nameEn: en.isEmpty ? ja : en,
-                primary: _muscle,
-                equipment: _equipment,
-                isCustom: true,
-              ),
-            );
-          },
-          child: Text(t.save),
-        ),
-      ],
-    );
-  }
-
-  String get _name =>
-      _ja.text.trim().isNotEmpty ? _ja.text.trim() : _en.text.trim();
 }

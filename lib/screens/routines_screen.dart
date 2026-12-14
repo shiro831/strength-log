@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/app_database.dart';
 import '../data/models/routine.dart';
 import '../data/models/taxonomy.dart';
+import '../data/models/workout_session.dart';
+import '../data/routine_presets.dart';
+import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
@@ -33,85 +36,123 @@ class RoutinesScreen extends StatelessWidget {
         icon: const Icon(Icons.add),
         label: Text(t.tr('新規作成', 'New routine')),
       ),
-      body: routines.isEmpty
-          ? Center(
-              key: const Key('routines_empty'),
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  t.tr(
-                    'ルーティンを作ると、種目・セット数・レップ数・レストを\nまとめて呼び出せます。',
-                    'Create a routine to load exercises, sets, reps and rest in one tap.',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.textMedium),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('open_presets'),
+                  onPressed: () => _showPresets(context),
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: Text(t.tr('おすすめ', 'Suggested')),
                 ),
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              children: [
-                for (final r in routines)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Container(
-                      key: Key('routine_${r.id}'),
-                      decoration: AppTheme.cardDecoration(),
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  r.name,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                key: Key('edit_routine_${r.id}'),
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        RoutineEditorScreen(routineId: r.id),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          for (final i in r.items)
-                            Text(
-                              '${defs[i.exerciseId]?.name(db.settings.isJa) ?? i.exerciseId}'
-                              '  ${i.targetSets}×${i.repsMin}-${i.repsMax}',
-                              style: const TextStyle(
-                                color: AppTheme.textMedium,
-                                fontSize: 13,
-                              ),
-                            ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              key: Key('start_routine_${r.id}'),
-                              onPressed: r.items.isEmpty
-                                  ? null
-                                  : () => _startRoutine(context, r, t),
-                              icon: const Icon(Icons.play_arrow),
-                              label: Text(t.tr('開始', 'Start')),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('open_from_day'),
+                  onPressed: () => _showFromDay(context),
+                  icon: const Icon(Icons.event_note, size: 18),
+                  label: Text(t.tr('日付から作成', 'From a day')),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (routines.isEmpty)
+            Padding(
+              key: const Key('routines_empty'),
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                t.tr(
+                  'ルーティンを作ると、種目・セット数・レップ数・レストを\nまとめて呼び出せます。\n「おすすめ」から胸・肩・脚・コア・腕のひな形を追加できます。',
+                  'Create a routine to load exercises, sets, reps and rest in one tap.\nTap "Suggested" to add chest / shoulder / leg / core / arm templates.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.textMedium),
+              ),
+            ),
+          for (final r in routines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                key: Key('routine_${r.id}'),
+                decoration: AppTheme.cardDecoration(),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            r.name,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ],
+                        ),
+                        IconButton(
+                          key: Key('edit_routine_${r.id}'),
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  RoutineEditorScreen(routineId: r.id),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    for (final i in r.items)
+                      Text(
+                        '${defs[i.exerciseId]?.name(db.settings.isJa) ?? i.exerciseId}'
+                        '  ${i.targetSets}×${i.repsMin}-${i.repsMax}',
+                        style: const TextStyle(
+                          color: AppTheme.textMedium,
+                          fontSize: 13,
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: Key('start_routine_${r.id}'),
+                        onPressed: r.items.isEmpty
+                            ? null
+                            : () => _startRoutine(context, r, t),
+                        icon: const Icon(Icons.play_arrow),
+                        label: Text(t.tr('開始', 'Start')),
                       ),
                     ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
+        ],
+      ),
+    );
+  }
+
+  void _showPresets(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _PresetsSheet(),
+    );
+  }
+
+  void _showFromDay(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _FromDaySheet(parent: context),
     );
   }
 
@@ -137,8 +178,17 @@ class RoutinesScreen extends StatelessWidget {
 }
 
 class RoutineEditorScreen extends StatefulWidget {
-  const RoutineEditorScreen({super.key, this.routineId});
+  const RoutineEditorScreen({
+    super.key,
+    this.routineId,
+    this.initialName,
+    this.initialItems,
+  });
   final String? routineId;
+
+  /// Prefill for a NEW routine (e.g. built from a past workout).
+  final String? initialName;
+  final List<RoutineItem>? initialItems;
 
   @override
   State<RoutineEditorScreen> createState() => _RoutineEditorScreenState();
@@ -165,6 +215,11 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
   void _load(AppDatabase db) {
     if (_loaded) return;
     _loaded = true;
+    if (widget.routineId == null) {
+      _name.text = widget.initialName ?? '';
+      _items = [...?widget.initialItems];
+      return;
+    }
     for (final r in db.allRoutines()) {
       if (r.id == widget.routineId) {
         _name.text = r.name;
@@ -480,4 +535,213 @@ class _ItemCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PresetsSheet extends StatefulWidget {
+  const _PresetsSheet();
+
+  @override
+  State<_PresetsSheet> createState() => _PresetsSheetState();
+}
+
+class _PresetsSheetState extends State<_PresetsSheet> {
+  Future<void> _add(AppDatabase db, RoutinePreset p, Strings t) async {
+    await db.saveRoutine(
+      Routine(
+        id: newId(),
+        name: p.name(db.settings.isJa),
+        updatedAt: DateTime.now(),
+        items: [
+          for (final i in p.items)
+            i.copyWith(restSec: db.restSecFor(i.exerciseId)),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(t.tr('「${p.nameJa}」を追加しました', 'Added "${p.nameEn}"')),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final db = context.watch<AppDatabase>();
+    final ja = db.settings.isJa;
+    final t = Strings(ja);
+    final defs = db.exerciseMap();
+    final existing = db.allRoutines().map((r) => r.name).toSet();
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      builder: (ctx, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          Text(
+            t.tr('おすすめルーティン', 'Suggested routines'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            t.tr(
+              '追加後に、ルーティン画面から自由に編集できます。',
+              'You can edit them freely after adding.',
+            ),
+            style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          for (final p in kRoutinePresets)
+            Container(
+              key: Key('preset_${p.id}'),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: AppTheme.cardDecoration(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          p.name(ja),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      if (existing.contains(p.name(ja)))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Text(
+                            t.tr('追加済み', 'Added'),
+                            style: const TextStyle(
+                              color: AppTheme.successGreen,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      FilledButton(
+                        key: Key('add_${p.id}'),
+                        onPressed: () => _add(db, p, t),
+                        child: Text(t.tr('追加', 'Add')),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    p.desc(ja),
+                    style: const TextStyle(
+                      color: AppTheme.textMedium,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final i in p.items)
+                    Text(
+                      '・${defs[i.exerciseId]?.name(ja) ?? i.exerciseId}'
+                      '  ${i.targetSets}×${i.repsMin}-${i.repsMax}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FromDaySheet extends StatelessWidget {
+  const _FromDaySheet({required this.parent});
+  final BuildContext parent;
+
+  @override
+  Widget build(BuildContext context) {
+    final db = context.watch<AppDatabase>();
+    final ja = db.settings.isJa;
+    final t = Strings(ja);
+    final defs = db.exerciseMap();
+    final sessions = db
+        .finishedSessions()
+        .where((s) => s.exercises.isNotEmpty)
+        .toList();
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.8,
+      maxChildSize: 0.95,
+      builder: (ctx, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          Text(
+            t.tr('日付からルーティンを作成', 'Create from a past workout'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            t.tr(
+              'その日にやった種目・セット数・レップ数が入った状態で開きます。',
+              'Opens with that day\'s exercises, sets and reps filled in.',
+            ),
+            style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          if (sessions.isEmpty)
+            Padding(
+              key: const Key('from_day_empty'),
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                t.tr('完了したトレーニングがまだありません。', 'No finished workouts yet.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.textMedium),
+              ),
+            ),
+          for (final s in sessions)
+            Container(
+              key: Key('from_day_${s.id}'),
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: AppTheme.cardDecoration(),
+              child: ListTile(
+                title: Text(
+                  formatDate(s.startedAt, ja, withYear: true),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  s.exercises
+                      .map((e) => defs[e.exerciseId]?.name(ja) ?? e.exerciseId)
+                      .join(' / '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.pop(context);
+                  openRoutineFromSession(parent, s);
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the routine editor prefilled from [s] (a new routine).
+void openRoutineFromSession(BuildContext context, WorkoutSession s) {
+  final db = context.read<AppDatabase>();
+  final ja = db.settings.isJa;
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => RoutineEditorScreen(
+        initialName: ja
+            ? '${formatDate(s.startedAt, true)}のトレーニング'
+            : 'Workout ${formatDate(s.startedAt, false)}',
+        initialItems: routineItemsFromSession(s, db.restSecFor),
+      ),
+    ),
+  );
 }

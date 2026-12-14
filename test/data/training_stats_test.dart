@@ -126,4 +126,16 @@ void main() {
     expect(st.weekStart, DateTime(2025, 12, 15));
     expect(st.weekTrained, [true, false, true, false, false, false, false]);
   });
+
+  test('totalDays counts distinct calendar days, not sessions', () {
+    final st = TrainingStats.from([
+      s(DateTime(2025, 12, 16, 8)),
+      s(DateTime(2025, 12, 16, 19)), // same day
+      s(DateTime(2025, 12, 10, 18)),
+      s(DateTime(2025, 11, 2, 18)),
+    ], now);
+    expect(st.totalSessions, 4);
+    expect(st.totalDays, 3);
+    expect(TrainingStats.from([], now).totalDays, 0);
+  });
 }

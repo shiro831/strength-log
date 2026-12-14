@@ -43,6 +43,7 @@ class PlateLoader extends StatefulWidget {
     required this.t,
     required this.onWeightChanged,
     required this.onBarChanged,
+    this.weightRow,
   });
 
   final int index;
@@ -52,6 +53,7 @@ class PlateLoader extends StatefulWidget {
   final Strings t;
   final ValueChanged<double> onWeightChanged; // kg
   final ValueChanged<double> onBarChanged; // kg
+  final Widget? weightRow; // weight -/+ row shown under the illustration
 
   @override
   State<PlateLoader> createState() => _PlateLoaderState();
@@ -254,11 +256,10 @@ class _PlateLoaderState extends State<PlateLoader> {
               ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            t.tr('プレートをタップで外す', 'Tap a plate to remove it'),
-            style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
-          ),
+          if (widget.weightRow != null) ...[
+            const SizedBox(height: 6),
+            widget.weightRow!,
+          ],
           // Fixed-height status line so the buttons below never jump.
           SizedBox(
             height: 34,

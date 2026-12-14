@@ -337,7 +337,6 @@ class _ExerciseCardState extends State<_ExerciseCard> {
   double? _rpe;
   bool _warmup = false;
   bool _seeded = false;
-  bool _plates = true;
   int _lastSetCount = -1;
 
   void _seed(SessionController c) {
@@ -369,6 +368,18 @@ class _ExerciseCardState extends State<_ExerciseCard> {
     final isBarbell = def?.equipment == Equipment.barbell;
     final isDumbbell = def?.equipment == Equipment.dumbbell && !isBw;
     final step = unit == WeightUnit.kg ? 2.5 : 5.0; // display units
+    final weightNudge = _WeightNudge(
+      keyPrefix: 'w_${widget.index}',
+      label: '${t.weight} (${unit.label})',
+      stepText: '${formatWeight(displayToKg(step, unit), unit)} ${unit.label}',
+      onMinus: () => setState(() {
+        final v = kgToDisplay(_weightKg, unit) - step;
+        _weightKg = displayToKg(isBw ? v : (v < 0 ? 0 : v), unit);
+      }),
+      onPlus: () => setState(() {
+        _weightKg = displayToKg(kgToDisplay(_weightKg, unit) + step, unit);
+      }),
+    );
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -500,48 +511,20 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 t: t,
                 onWeightChanged: (kg) => setState(() => _weightKg = kg),
               )
+            else if (isBarbell)
+              PlateLoader(
+                index: widget.index,
+                weightKg: _weightKg,
+                barKg: settings.barKg,
+                unit: unit,
+                t: t,
+                weightRow: weightNudge,
+                onWeightChanged: (kg) => setState(() => _weightKg = kg),
+                onBarChanged: (kg) =>
+                    db.saveSettings(settings.copyWith(barKg: kg)),
+              )
             else
-              _WeightNudge(
-                keyPrefix: 'w_${widget.index}',
-                label: '${t.weight} (${unit.label})',
-                stepText:
-                    '${formatWeight(displayToKg(step, unit), unit)} ${unit.label}',
-                onMinus: () => setState(() {
-                  final v = kgToDisplay(_weightKg, unit) - step;
-                  _weightKg = displayToKg(isBw ? v : (v < 0 ? 0 : v), unit);
-                }),
-                onPlus: () => setState(() {
-                  _weightKg = displayToKg(
-                    kgToDisplay(_weightKg, unit) + step,
-                    unit,
-                  );
-                }),
-              ),
-            if (isBarbell) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: Key('plate_toggle_${widget.index}'),
-                  onPressed: () => setState(() => _plates = !_plates),
-                  icon: Icon(
-                    _plates ? Icons.expand_less : Icons.expand_more,
-                    size: 18,
-                  ),
-                  label: Text(t.tr('バー・プレートで入力', 'Bar & plates')),
-                ),
-              ),
-              if (_plates)
-                PlateLoader(
-                  index: widget.index,
-                  weightKg: _weightKg,
-                  barKg: settings.barKg,
-                  unit: unit,
-                  t: t,
-                  onWeightChanged: (kg) => setState(() => _weightKg = kg),
-                  onBarChanged: (kg) =>
-                      db.saveSettings(settings.copyWith(barKg: kg)),
-                ),
-            ],
+              weightNudge,
             const SizedBox(height: 8),
             RepsPicker(
               index: widget.index,

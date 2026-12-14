@@ -11,6 +11,7 @@ import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import 'exercise_picker.dart';
+import 'plate_loader.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
   const ActiveSessionScreen({super.key});
@@ -334,6 +335,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
   double? _rpe;
   bool _warmup = false;
   bool _seeded = false;
+  bool _plates = true;
   int _lastSetCount = -1;
 
   void _seed(SessionController c) {
@@ -362,6 +364,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
 
     final last = c.lastPerformance(widget.exercise.exerciseId);
     final isBw = def?.isBodyweight ?? false;
+    final isBarbell = def?.equipment == Equipment.barbell;
     final step = unit == WeightUnit.kg ? 2.5 : 5.0; // display units
 
     return Card(
@@ -473,6 +476,31 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 if (v != null) setState(() => _weightKg = displayToKg(v, unit));
               },
             ),
+            if (isBarbell) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: Key('plate_toggle_${widget.index}'),
+                  onPressed: () => setState(() => _plates = !_plates),
+                  icon: Icon(
+                    _plates ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                  ),
+                  label: Text(t.tr('バー・プレートで入力', 'Bar & plates')),
+                ),
+              ),
+              if (_plates)
+                PlateLoader(
+                  index: widget.index,
+                  weightKg: _weightKg,
+                  barKg: settings.barKg,
+                  unit: unit,
+                  t: t,
+                  onWeightChanged: (kg) => setState(() => _weightKg = kg),
+                  onBarChanged: (kg) =>
+                      db.saveSettings(settings.copyWith(barKg: kg)),
+                ),
+            ],
             const SizedBox(height: 8),
             _Stepper(
               keyPrefix: 'r_${widget.index}',

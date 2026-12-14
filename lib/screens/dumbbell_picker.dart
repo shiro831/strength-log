@@ -76,29 +76,38 @@ class _DumbbellPickerState extends State<DumbbellPicker> {
                 key: Key('w_${i}_value'),
                 onTap: widget.onTapValue,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    formatWeight(widget.weightKg, unit),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _DumbbellIcon(
+                        key: Key('db_icon_$i'),
+                        kg: widget.weightKg,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        formatWeight(widget.weightKg, unit),
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
             // Keeps the number centred against the label on the left.
-            const SizedBox(width: 86),
+            const SizedBox(width: 8),
           ],
         ),
         GridView.count(
-          crossAxisCount: 4,
+          crossAxisCount: 6,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 2.1,
+          mainAxisSpacing: 6,
+          crossAxisSpacing: 6,
+          childAspectRatio: 1.25,
           children: [
             for (final w in pages[page])
               _chip(
@@ -158,25 +167,76 @@ class _DumbbellPickerState extends State<DumbbellPicker> {
     return Material(
       color: selected ? AppTheme.primaryOrange : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         side: BorderSide(
           color: selected ? AppTheme.primaryOrange : Colors.black26,
         ),
       ),
       child: InkWell(
         key: key,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Center(
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               color: selected ? Colors.white : null,
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A dumbbell whose heads grow with the weight (about 2 kg .. 60 kg).
+class _DumbbellIcon extends StatelessWidget {
+  const _DumbbellIcon({super.key, required this.kg});
+
+  final double kg;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ((kg - 2) / 58).clamp(0.0, 1.0);
+    final headH = 20 + 40 * t;
+    final headW = 9 + 11 * t;
+    const dark = Color(0xFF3A3F4B);
+
+    Widget head() => AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: headW,
+      height: headH,
+      decoration: BoxDecoration(
+        color: dark,
+        borderRadius: BorderRadius.circular(3 + 3 * t),
+      ),
+    );
+    Widget cap() => AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 4,
+      height: 8 + headH * 0.45,
+      decoration: BoxDecoration(
+        color: const Color(0xFF7A808C),
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
+
+    return SizedBox(
+      height: 64,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          cap(),
+          const SizedBox(width: 1),
+          head(),
+          Container(width: 26, height: 7, color: const Color(0xFFA0A5B0)),
+          head(),
+          const SizedBox(width: 1),
+          cap(),
+        ],
       ),
     );
   }

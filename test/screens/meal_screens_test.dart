@@ -3,7 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_app/data/app_database.dart';
+import 'package:flutter_app/data/models/body_weight_entry.dart';
 import 'package:flutter_app/data/models/meal.dart';
+import 'package:flutter_app/screens/main_screen.dart';
+import 'package:flutter_app/session/session_controller.dart';
 import 'package:flutter_app/l10n/strings.dart';
 import 'package:flutter_app/screens/meal_edit_screen.dart';
 import 'package:flutter_app/screens/meals_screen.dart';
@@ -84,6 +87,7 @@ Meal seeded(String id, int hour, double p, double f, double c) => Meal(
 );
 
 void main() {
+  energyAndTabTests();
   testWidgets('manual entry saves a meal', (tester) async {
     final db = await openDb(tester);
     await tester.pumpWidget(app(db, MealEditScreen(day: day)));
@@ -257,9 +261,18 @@ void main() {
     await tester.pumpWidget(app(db, MealsScreen(now: day)));
     await tester.pump();
     expect(find.byKey(const Key('meals_empty')), findsNothing);
-    expect(find.text('60g'), findsOneWidget); // protein total
-    expect(find.text('15g'), findsOneWidget); // fat total
-    expect(find.text('90g'), findsOneWidget); // carbs total
+    expect(
+      tester.widget<Text>(find.byKey(const Key('total_p'))).data,
+      '60g',
+    ); // protein total
+    expect(
+      tester.widget<Text>(find.byKey(const Key('total_f'))).data,
+      '15g',
+    ); // fat total
+    expect(
+      tester.widget<Text>(find.byKey(const Key('total_c'))).data,
+      '90g',
+    ); // carbs total
     expect(find.byKey(const Key('total_kcal')), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('total_kcal'))).data,
@@ -307,5 +320,119 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('home_macros')), findsOneWidget);
     expect(find.textContaining('410'), findsWidgets);
+  });
+}
+
+void energyAndTabTests() {
+  testWidgets('without body data the energy card asks for it', (tester) async {
+    final db = await openDb(tester);
+    await tester.pumpWidget(app(db, MealsScreen(now: day)));
+    await tester.pump();
+    expect(find.byKey(const Key('energy_setup')), findsOneWidget);
+    expect(find.byKey(const Key('energy_total')), findsNothing);
+    expect(find.byKey(const Key('macro_donut')), findsOneWidget);
+    expect(find.byKey(const Key('trend_kcal')), findsOneWidget);
+  });
+
+  testWidgets('with body data it compares intake with expenditure', (
+    tester,
+  ) async {
+    final db = await openDb(tester);
+    await tester.runAsync(() async {
+      await db.saveSettings(
+        db.settings.copyWith(sex: 'male', age: 30, heightCm: 175),
+      );
+      await db.saveBodyWeight(
+        BodyWeightEntry(id: 'w', date: DateTime(2025, 6, 1), kg: 80),
+      );
+      await db.saveMeal(seeded('a', 12, 40, 20, 100)); // 740 kcal
+    });
+    await tester.pumpWidget(app(db, MealsScreen(now: day)));
+    await tester.pump();
+    expect(find.byKey(const Key('energy_setup')), findsNothing);
+    // basal 1748.75 * 1.2 = 2098.5 -> 2,099
+    expect(
+      tester.widget<Text>(find.byKey(const Key('energy_total'))).data,
+      '2,099 kcal',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('energy_intake'))).data,
+      '740 kcal',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('energy_pct'))).data,
+      '35%',
+    );
+    expect(find.byKey(const Key('energy_headline')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('donut_g_p'))).data, '40g');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('donut_pct_c'))).data,
+      '54%',
+    ); // 400 / 740
+    expect(find.byKey(const Key('trend_avg')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('trend_30')));
+    await tester.pump();
+    expect(find.byKey(const Key('trend_pfc')), findsOneWidget);
+  });
+
+  testWidgets('body data dialog validates and saves profile + weight', (
+    tester,
+  ) async {
+    final db = await openDb(tester);
+    await tester.pumpWidget(app(db, MealsScreen(now: day)));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('energy_setup')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('energy_save')));
+    await tester.pump();
+    expect(find.byKey(const Key('energy_error')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('energy_sex_male')));
+    await tester.enterText(find.byKey(const Key('energy_age')), '30');
+    await tester.enterText(find.byKey(const Key('energy_height')), '175');
+    await tester.enterText(find.byKey(const Key('energy_weight')), '80');
+    await tester.tap(find.byKey(const Key('energy_act_light')));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('energy_save')));
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    });
+    await tester.pumpAndSettle();
+    final s = db.settings;
+    expect(s.sex, 'male');
+    expect(s.age, 30);
+    expect(s.heightCm, 175);
+    expect(s.activity, 'light');
+    expect(db.allBodyWeights().single.kg, 80);
+    expect(find.byKey(const Key('energy_total')), findsOneWidget);
+  });
+
+  testWidgets('meals is a bottom tab and the home card switches to it', (
+    tester,
+  ) async {
+    final db = await openDb(tester);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppDatabase>.value(value: db),
+          ChangeNotifierProvider<SessionController>(
+            create: (_) => SessionController(db),
+          ),
+        ],
+        child: const MaterialApp(home: MainScreen()),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('tab_meals')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('meals_home_card')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('macro_donut')), findsOneWidget);
+    // tab bar is still there: it switched tabs rather than pushing a page
+    expect(find.byKey(const Key('tab_meals')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tab_today')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tab_meals')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('macro_summary')), findsOneWidget);
   });
 }

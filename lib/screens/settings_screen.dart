@@ -14,7 +14,7 @@ import '../util/file_io.dart';
 import 'exercise_form.dart';
 import 'ai_key_dialog.dart';
 import 'exercise_list_screen.dart';
-import 'meals_screen.dart';
+import 'energy_profile_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -266,8 +266,8 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 Text(
                   t.tr(
-                    '食事の写真からPFC(たんぱく質・脂質・炭水化物)を推定できます。あなたのOpenAI APIキーを使います。',
-                    'Estimate protein, fat and carbs from a meal photo with your own OpenAI API key.',
+                    '食事タブで写真からPFCを推定できます(あなたのOpenAI APIキーを使います)。身体情報は、消費カロリーの推定に使います。',
+                    'The Meals tab estimates macros from a photo with your own OpenAI API key. Body data is used for the energy estimate.',
                   ),
                   style: const TextStyle(
                     color: AppTheme.textMedium,
@@ -279,15 +279,11 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: FilledButton.icon(
-                        key: const Key('open_meals'),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const MealsScreen(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.restaurant_outlined),
-                        label: Text(t.tr('食事を記録', 'Meals')),
+                        key: const Key('open_energy'),
+                        onPressed: () =>
+                            showEnergyProfileDialog(context, db: db, t: t),
+                        icon: const Icon(Icons.local_fire_department_outlined),
+                        label: Text(t.tr('身体情報', 'Body data')),
                       ),
                     ),
                     const SizedBox(width: 10),

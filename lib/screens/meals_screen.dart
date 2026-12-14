@@ -6,11 +6,12 @@ import '../data/models/meal.dart';
 import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import '../data/energy.dart';
+import 'energy_profile_dialog.dart';
+import 'meal_charts.dart';
 import 'meal_edit_screen.dart';
-
-const Color kProteinColor = AppTheme.primary;
-const Color kFatColor = AppTheme.warningAmber;
-const Color kCarbColor = AppTheme.successGreen;
+import 'section_label.dart';
+import 'tab_request.dart';
 
 /// Day view of the food log: totals for the day (P / F / C and kcal) and the
 /// meals eaten, with one-tap photo logging.
@@ -52,6 +53,11 @@ class _MealsScreenState extends State<MealsScreen> {
     final meals = db.mealsOn(_day);
     final total = MacroTotals.of(meals);
     final isToday = _day == _today;
+    final estimator = EnergyEstimator(
+      profile: db.settings.energyProfile,
+      weights: db.allBodyWeights(),
+      sessions: db.finishedSessions(),
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(t.tr('食事', 'Meals'))),
@@ -87,7 +93,17 @@ class _MealsScreenState extends State<MealsScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          MacroSummary(total: total, t: t),
+          MacroSummary(total: total, t: t, showShare: false),
+          const SizedBox(height: 12),
+          MacroDonutCard(total: total, t: t),
+          const SizedBox(height: 12),
+          EnergyBalanceCard(
+            intakeKcal: total.kcal,
+            energy: estimator.on(_day),
+            isToday: isToday,
+            t: t,
+            onSetup: () => showEnergyProfileDialog(context, db: db, t: t),
+          ),
           const SizedBox(height: 16),
           if (meals.isEmpty)
             Container(
@@ -107,6 +123,25 @@ class _MealsScreenState extends State<MealsScreen> {
             ),
           for (final m in meals)
             _MealTile(meal: m, t: t, onTap: () => _edit(m)),
+          const SizedBox(height: 14),
+          SectionLabel(t.tr('推移', 'Trends')),
+          const SizedBox(height: 8),
+          MealTrendSection(
+            end: _day,
+            byDay: macrosByDay(db.allMeals()),
+            estimator: estimator,
+            t: t,
+          ),
+          if (estimator.ready)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('energy_edit'),
+                onPressed: () => showEnergyProfileDialog(context, db: db, t: t),
+                icon: const Icon(Icons.tune, size: 18),
+                label: Text(t.tr('身体情報を編集', 'Edit body data')),
+              ),
+            ),
         ],
       ),
       floatingActionButton: Column(
@@ -136,7 +171,13 @@ class _MealsScreenState extends State<MealsScreen> {
 
 /// Big P / F / C numbers plus kcal and an energy-share bar.
 class MacroSummary extends StatelessWidget {
-  const MacroSummary({super.key, required this.total, required this.t});
+  const MacroSummary({
+    super.key,
+    required this.total,
+    required this.t,
+    this.showShare = true,
+  });
+  final bool showShare;
   final MacroTotals total;
   final Strings t;
 
@@ -199,49 +240,51 @@ class MacroSummary extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: SizedBox(
-              height: 8,
-              child: total.kcal <= 0
-                  ? const ColoredBox(color: AppTheme.border)
-                  : Row(
-                      children: [
-                        if (flex(share.p) > 0)
-                          Expanded(
-                            flex: flex(share.p),
-                            child: const ColoredBox(color: kProteinColor),
-                          ),
-                        if (flex(share.f) > 0)
-                          Expanded(
-                            flex: flex(share.f),
-                            child: const ColoredBox(color: kFatColor),
-                          ),
-                        if (flex(share.c) > 0)
-                          Expanded(
-                            flex: flex(share.c),
-                            child: const ColoredBox(color: kCarbColor),
-                          ),
-                      ],
-                    ),
-            ),
-          ),
-          if (total.kcal > 0) ...[
-            const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                t.tr(
-                  'エネルギー比  P ${(share.p * 100).round()}% / F ${(share.f * 100).round()}% / C ${(share.c * 100).round()}%',
-                  'Energy share  P ${(share.p * 100).round()}% / F ${(share.f * 100).round()}% / C ${(share.c * 100).round()}%',
-                ),
-                style: const TextStyle(
-                  color: AppTheme.textMedium,
-                  fontSize: 11,
-                ),
+          if (showShare) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                height: 8,
+                child: total.kcal <= 0
+                    ? const ColoredBox(color: AppTheme.border)
+                    : Row(
+                        children: [
+                          if (flex(share.p) > 0)
+                            Expanded(
+                              flex: flex(share.p),
+                              child: const ColoredBox(color: kProteinColor),
+                            ),
+                          if (flex(share.f) > 0)
+                            Expanded(
+                              flex: flex(share.f),
+                              child: const ColoredBox(color: kFatColor),
+                            ),
+                          if (flex(share.c) > 0)
+                            Expanded(
+                              flex: flex(share.c),
+                              child: const ColoredBox(color: kCarbColor),
+                            ),
+                        ],
+                      ),
               ),
             ),
+            if (total.kcal > 0) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  t.tr(
+                    'エネルギー比  P ${(share.p * 100).round()}% / F ${(share.f * 100).round()}% / C ${(share.c * 100).round()}%',
+                    'Energy share  P ${(share.p * 100).round()}% / F ${(share.f * 100).round()}% / C ${(share.c * 100).round()}%',
+                  ),
+                  style: const TextStyle(
+                    color: AppTheme.textMedium,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -377,10 +420,13 @@ class MealsHomeCard extends StatelessWidget {
     return InkWell(
       key: const Key('meals_home_card'),
       borderRadius: BorderRadius.circular(12),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const MealsScreen()),
-      ),
+      onTap: () {
+        if (requestTab(MainTab.meals)) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MealsScreen()),
+        );
+      },
       child: Container(
         decoration: AppTheme.cardDecoration(),
         padding: const EdgeInsets.all(16),

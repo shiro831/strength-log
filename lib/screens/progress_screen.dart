@@ -177,7 +177,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         barRods: [
                           BarChartRodData(
                             toY: kgToDisplay(lastVol[i].volumeKg, unit),
-                            color: AppTheme.primaryOrange,
+                            color: AppTheme.primary,
                             width: 16,
                             borderRadius: BorderRadius.circular(4),
                           ),
@@ -279,7 +279,7 @@ class _MuscleBar extends StatelessWidget {
                 value: max <= 0 ? 0 : value / max,
                 minHeight: 10,
                 backgroundColor: AppTheme.backgroundLight,
-                color: AppTheme.primaryOrange,
+                color: AppTheme.primary,
               ),
             ),
           ),
@@ -379,7 +379,7 @@ class _LineTrend extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: false,
-            color: AppTheme.primaryOrange,
+            color: AppTheme.primary,
             barWidth: 3,
             dotData: const FlDotData(show: true),
           ),

@@ -271,7 +271,7 @@ class _StartCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: AppTheme.primaryOrange),
+            const Icon(Icons.chevron_right, color: AppTheme.primary),
           ],
         ),
       ),

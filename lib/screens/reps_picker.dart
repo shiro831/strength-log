@@ -18,14 +18,12 @@ class RepsPicker extends StatefulWidget {
     required this.reps,
     required this.t,
     required this.onChanged,
-    required this.onTapValue,
   });
 
   final int index;
   final int reps;
   final Strings t;
   final ValueChanged<int> onChanged;
-  final VoidCallback onTapValue;
 
   @override
   State<RepsPicker> createState() => _RepsPickerState();
@@ -38,37 +36,12 @@ class _RepsPickerState extends State<RepsPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            SizedBox(
-              width: 86,
-              child: Text(
-                widget.t.reps,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.textMedium,
-                ),
-              ),
-            ),
-            Expanded(
-              child: InkWell(
-                key: Key('r_${i}_value'),
-                onTap: widget.onTapValue,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    '${widget.reps}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 86),
-          ],
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            widget.t.reps,
+            style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
+          ),
         ),
         ChipScroller(
           keyPrefix: 'rep_$i',

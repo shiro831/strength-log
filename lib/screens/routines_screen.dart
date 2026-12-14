@@ -24,7 +24,7 @@ class RoutinesScreen extends StatelessWidget {
       appBar: AppBar(title: Text(t.tr('ルーティン', 'Routines'))),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('new_routine'),
-        backgroundColor: AppTheme.primaryOrange,
+        backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => Navigator.push(
           context,

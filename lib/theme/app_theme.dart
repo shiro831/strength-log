@@ -1,37 +1,39 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // Brand Colors - Orange Gradient
-  static const Color primaryOrange = Color(0xFFFF6B35);
-  static const Color primaryOrangeLight = Color(0xFFFF8E53);
+  // Brand colors: bright, fresh and cool (sky blue -> cyan on navy ink).
+  static const Color primary = Color(0xFF0284C7);
+  static const Color primaryLight = Color(0xFF06B6D4);
+  static const Color primarySoft = Color(0xFFE0F2FE);
 
-  // Supporting Colors
-  static const Color deepBlue = Color(0xFF1E3A8A);
+  // Supporting colors
+  static const Color deepBlue = Color(0xFF0F2A47);
   static const Color successGreen = Color(0xFF10B981);
   static const Color successGreenLight = Color(0xFF34D399);
   static const Color warningAmber = Color(0xFFF59E0B);
   static const Color errorRed = Color(0xFFEF4444);
 
-  // Background Colors
-  static const Color backgroundLight = Color(0xFFF9FAFB);
+  // Background colors
+  static const Color backgroundLight = Color(0xFFF1F7FC);
   static const Color cardBackground = Color(0xFFFFFFFF);
+  static const Color border = Color(0xFFCBD9E6);
 
-  // Text Colors
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textMedium = Color(0xFF6B7280);
-  static const Color textLight = Color(0xFF9CA3AF);
+  // Text colors
+  static const Color textDark = Color(0xFF0F172A);
+  static const Color textMedium = Color(0xFF64748B);
+  static const Color textLight = Color(0xFF94A3B8);
 
   // Gradients
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [primaryOrange, primaryOrangeLight],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
+    colors: [primary, primaryLight],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
   );
 
   static const LinearGradient successGradient = LinearGradient(
     colors: [successGreen, successGreenLight],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
   );
 
   // Light Theme
@@ -39,8 +41,12 @@ class AppTheme {
     useMaterial3: true,
     fontFamily: 'NotoSansJP',
     colorScheme: ColorScheme.light(
-      primary: primaryOrange,
+      primary: primary,
+      primaryContainer: primarySoft,
+      onPrimaryContainer: deepBlue,
       secondary: deepBlue,
+      secondaryContainer: primarySoft,
+      onSecondaryContainer: deepBlue,
       surface: cardBackground,
       error: errorRed,
       onPrimary: Colors.white,
@@ -48,6 +54,17 @@ class AppTheme {
       onSurface: textDark,
     ),
     scaffoldBackgroundColor: backgroundLight,
+
+    chipTheme: ChipThemeData(
+      selectedColor: primary,
+      backgroundColor: Colors.white,
+      side: const BorderSide(color: border),
+      secondaryLabelStyle: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.bold,
+      ),
+      labelStyle: const TextStyle(color: textDark, fontWeight: FontWeight.w600),
+    ),
 
     // AppBar Theme
     appBarTheme: const AppBarTheme(
@@ -73,7 +90,7 @@ class AppTheme {
     // Elevated Button Theme
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primaryOrange,
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -85,7 +102,7 @@ class AppTheme {
     // Text Button Theme
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: primaryOrange,
+        foregroundColor: primary,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
@@ -106,7 +123,7 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: primaryOrange, width: 2),
+        borderSide: const BorderSide(color: primary, width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
@@ -117,7 +134,7 @@ class AppTheme {
     // Bottom Navigation Bar Theme
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: Colors.white,
-      selectedItemColor: primaryOrange,
+      selectedItemColor: primary,
       unselectedItemColor: textMedium,
       type: BottomNavigationBarType.fixed,
       elevation: 8,

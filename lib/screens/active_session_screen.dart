@@ -241,7 +241,7 @@ class _RestBar extends StatelessWidget {
     final over = remaining <= 0;
     final total = c.restTotalSec == 0 ? 1 : c.restTotalSec;
     final progress = over ? 1.0 : 1 - (remaining / total).clamp(0.0, 1.0);
-    final color = over ? AppTheme.successGreen : AppTheme.primaryOrange;
+    final color = over ? AppTheme.successGreen : AppTheme.primary;
 
     return Material(
       elevation: 12,
@@ -418,7 +418,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   '  (${widget.exercise.workingSets.length}/${tg.targetSets})',
                   key: Key('target_${widget.index}'),
                   style: const TextStyle(
-                    color: AppTheme.primaryOrange,
+                    color: AppTheme.primary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -454,6 +454,44 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   ),
                 ),
               ),
+            _SetBanner(
+              index: widget.index,
+              weightText: isBw && _weightKg == 0
+                  ? t.tr('自重', 'BW')
+                  : formatWeight(_weightKg, unit),
+              unitLabel: isBw && _weightKg == 0 ? '' : unit.label,
+              reps: _reps,
+              repsLabel: t.tr('回', 'reps'),
+              leading: isDumbbell
+                  ? DumbbellIcon(
+                      key: Key('db_icon_${widget.index}'),
+                      kg: _weightKg,
+                      scale: 0.8,
+                      onDark: true,
+                    )
+                  : null,
+              onTapWeight: () async {
+                final v = await _askNumber(
+                  context,
+                  t.weight,
+                  formatWeight(_weightKg, unit),
+                  allowNegative: isBw,
+                  decimal: true,
+                );
+                if (v != null) setState(() => _weightKg = displayToKg(v, unit));
+              },
+              onTapReps: () async {
+                final v = await _askNumber(
+                  context,
+                  t.reps,
+                  '$_reps',
+                  allowNegative: false,
+                  decimal: false,
+                );
+                if (v != null && v >= 1) setState(() => _reps = v.round());
+              },
+            ),
+            const SizedBox(height: 12),
             if (isDumbbell)
               DumbbellPicker(
                 index: widget.index,
@@ -461,24 +499,13 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 unit: unit,
                 t: t,
                 onWeightChanged: (kg) => setState(() => _weightKg = kg),
-                onTapValue: () async {
-                  final v = await _askNumber(
-                    context,
-                    t.weight,
-                    formatWeight(_weightKg, unit),
-                    allowNegative: false,
-                    decimal: true,
-                  );
-                  if (v != null) {
-                    setState(() => _weightKg = displayToKg(v, unit));
-                  }
-                },
               )
             else
-              _Stepper(
+              _WeightNudge(
                 keyPrefix: 'w_${widget.index}',
                 label: '${t.weight} (${unit.label})',
-                valueText: formatWeight(_weightKg, unit),
+                stepText:
+                    '${formatWeight(displayToKg(step, unit), unit)} ${unit.label}',
                 onMinus: () => setState(() {
                   final v = kgToDisplay(_weightKg, unit) - step;
                   _weightKg = displayToKg(isBw ? v : (v < 0 ? 0 : v), unit);
@@ -489,18 +516,6 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                     unit,
                   );
                 }),
-                onTapValue: () async {
-                  final v = await _askNumber(
-                    context,
-                    t.weight,
-                    formatWeight(_weightKg, unit),
-                    allowNegative: isBw,
-                    decimal: true,
-                  );
-                  if (v != null) {
-                    setState(() => _weightKg = displayToKg(v, unit));
-                  }
-                },
               ),
             if (isBarbell) ...[
               Align(
@@ -533,16 +548,6 @@ class _ExerciseCardState extends State<_ExerciseCard> {
               reps: _reps,
               t: t,
               onChanged: (n) => setState(() => _reps = n),
-              onTapValue: () async {
-                final v = await _askNumber(
-                  context,
-                  t.reps,
-                  '$_reps',
-                  allowNegative: false,
-                  decimal: false,
-                );
-                if (v != null && v >= 1) setState(() => _reps = v.round());
-              },
             ),
             const SizedBox(height: 10),
             Row(
@@ -677,7 +682,7 @@ class _LoggedSetRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: set.isWarmup
                   ? AppTheme.warningAmber.withValues(alpha: 0.2)
-                  : AppTheme.primaryOrange.withValues(alpha: 0.15),
+                  : AppTheme.primary.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Text(
@@ -706,29 +711,27 @@ class _LoggedSetRow extends StatelessWidget {
   }
 }
 
-class _Stepper extends StatelessWidget {
-  const _Stepper({
+/// -/+ for the weight; the value itself is shown in the banner above.
+class _WeightNudge extends StatelessWidget {
+  const _WeightNudge({
     required this.keyPrefix,
     required this.label,
-    required this.valueText,
+    required this.stepText,
     required this.onMinus,
     required this.onPlus,
-    required this.onTapValue,
   });
 
   final String keyPrefix;
   final String label;
-  final String valueText;
+  final String stepText;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
-  final VoidCallback onTapValue;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        SizedBox(
-          width: 86,
+        Expanded(
           child: Text(
             label,
             style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
@@ -739,21 +742,12 @@ class _Stepper extends StatelessWidget {
           onPressed: onMinus,
           icon: const Icon(Icons.remove),
         ),
-        Expanded(
-          child: InkWell(
-            key: Key('${keyPrefix}_value'),
-            onTap: onTapValue,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                valueText,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+        SizedBox(
+          width: 72,
+          child: Text(
+            stepText,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
           ),
         ),
         IconButton.filledTonal(
@@ -762,6 +756,112 @@ class _Stepper extends StatelessWidget {
           icon: const Icon(Icons.add),
         ),
       ],
+    );
+  }
+}
+
+/// The set being entered, in one highlighted line: "60 kg × 8 回".
+class _SetBanner extends StatelessWidget {
+  const _SetBanner({
+    required this.index,
+    required this.weightText,
+    required this.unitLabel,
+    required this.reps,
+    required this.repsLabel,
+    required this.onTapWeight,
+    required this.onTapReps,
+    this.leading,
+  });
+
+  final int index;
+  final String weightText;
+  final String unitLabel;
+  final int reps;
+  final String repsLabel;
+  final Widget? leading;
+  final VoidCallback onTapWeight;
+  final VoidCallback onTapReps;
+
+  @override
+  Widget build(BuildContext context) {
+    const white = Colors.white;
+    TextStyle big() => const TextStyle(
+      fontSize: 34,
+      fontWeight: FontWeight.w800,
+      color: white,
+      height: 1.1,
+    );
+    TextStyle small() => const TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      color: Color(0xCCFFFFFF),
+    );
+
+    return Container(
+      key: Key('set_banner_$index'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: AppTheme.primaryGradient,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primary.withValues(alpha: 0.28),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 10)],
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  InkWell(
+                    key: Key('w_${index}_value'),
+                    onTap: onTapWeight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(weightText, style: big()),
+                        if (unitLabel.isNotEmpty) ...[
+                          const SizedBox(width: 4),
+                          Text(unitLabel, style: small()),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text('×', style: big().copyWith(fontWeight: FontWeight.w400)),
+                  const SizedBox(width: 12),
+                  InkWell(
+                    key: Key('r_${index}_value'),
+                    onTap: onTapReps,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('$reps', style: big()),
+                        const SizedBox(width: 4),
+                        Text(repsLabel, style: small()),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

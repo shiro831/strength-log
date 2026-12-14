@@ -18,7 +18,6 @@ class DumbbellPicker extends StatefulWidget {
     required this.unit,
     required this.t,
     required this.onWeightChanged,
-    required this.onTapValue,
   });
 
   final int index;
@@ -26,7 +25,6 @@ class DumbbellPicker extends StatefulWidget {
   final WeightUnit unit;
   final Strings t;
   final ValueChanged<double> onWeightChanged;
-  final VoidCallback onTapValue;
 
   @override
   State<DumbbellPicker> createState() => _DumbbellPickerState();
@@ -43,47 +41,12 @@ class _DumbbellPickerState extends State<DumbbellPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            SizedBox(
-              width: 86,
-              child: Text(
-                '${widget.t.weight} (${unit.label})',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.textMedium,
-                ),
-              ),
-            ),
-            Expanded(
-              child: InkWell(
-                key: Key('w_${i}_value'),
-                onTap: widget.onTapValue,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _DumbbellIcon(
-                        key: Key('db_icon_$i'),
-                        kg: widget.weightKg,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        formatWeight(widget.weightKg, unit),
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // Keeps the number centred against the label on the left.
-            const SizedBox(width: 8),
-          ],
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            '${widget.t.weight} (${unit.label})',
+            style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
+          ),
         ),
         ChipScroller(
           key: ValueKey('db_scroll_${i}_${unit.name}'),
@@ -100,17 +63,28 @@ class _DumbbellPickerState extends State<DumbbellPicker> {
 }
 
 /// A dumbbell whose heads grow with the weight (about 2 kg .. 60 kg).
-class _DumbbellIcon extends StatelessWidget {
-  const _DumbbellIcon({super.key, required this.kg});
+class DumbbellIcon extends StatelessWidget {
+  const DumbbellIcon({
+    super.key,
+    required this.kg,
+    this.scale = 1.0,
+    this.onDark = false,
+  });
 
   final double kg;
+  final double scale;
+
+  /// White version for the coloured banner.
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     final t = ((kg - 2) / 58).clamp(0.0, 1.0);
-    final headH = 20 + 40 * t;
-    final headW = 9 + 11 * t;
-    const dark = Color(0xFF3A3F4B);
+    final headH = (20 + 40 * t) * scale;
+    final headW = (9 + 11 * t) * scale;
+    final dark = onDark ? Colors.white : const Color(0xFF3A3F4B);
+    final capC = onDark ? Colors.white70 : const Color(0xFF7A808C);
+    final barC = onDark ? Colors.white54 : const Color(0xFFA0A5B0);
 
     Widget head() => AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -124,15 +98,15 @@ class _DumbbellIcon extends StatelessWidget {
     Widget cap() => AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       width: 4,
-      height: 8 + headH * 0.45,
+      height: (8 * scale) + headH * 0.45,
       decoration: BoxDecoration(
-        color: const Color(0xFF7A808C),
+        color: capC,
         borderRadius: BorderRadius.circular(2),
       ),
     );
 
     return SizedBox(
-      height: 64,
+      height: 64 * scale,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -140,7 +114,7 @@ class _DumbbellIcon extends StatelessWidget {
           cap(),
           const SizedBox(width: 1),
           head(),
-          Container(width: 26, height: 7, color: const Color(0xFFA0A5B0)),
+          Container(width: 26 * scale, height: 7 * scale, color: barC),
           head(),
           const SizedBox(width: 1),
           cap(),

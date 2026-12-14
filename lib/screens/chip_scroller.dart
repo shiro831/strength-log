@@ -100,11 +100,11 @@ class _ChipScrollerState extends State<ChipScroller> {
             return SizedBox(
               width: ChipScroller.chipWidth,
               child: Material(
-                color: selected ? AppTheme.primaryOrange : Colors.transparent,
+                color: selected ? AppTheme.primary : Colors.transparent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                   side: BorderSide(
-                    color: selected ? AppTheme.primaryOrange : Colors.black26,
+                    color: selected ? AppTheme.primary : Colors.black26,
                   ),
                 ),
                 child: InkWell(

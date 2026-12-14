@@ -28,9 +28,12 @@ Color _plateColor(double plate, WeightUnit unit) {
   return const Color(0xFF424242);
 }
 
-/// Pick a bar and tap plates to build the weight. Everything is shown and
-/// calculated in the user's display unit; the caller stores kilograms.
-class PlateLoader extends StatelessWidget {
+/// Tap plates to build the weight. The plates on the bar are remembered in the
+/// order they were tapped (so +20 +10 +5 stays 20 / 10 / 5 and is never
+/// re-split into other plates). If the weight is changed elsewhere (stepper or
+/// typing), the plates are re-derived from the new weight.
+/// Everything is calculated in the user's display unit; the caller stores kg.
+class PlateLoader extends StatefulWidget {
   const PlateLoader({
     super.key,
     required this.index,
@@ -50,8 +53,31 @@ class PlateLoader extends StatelessWidget {
   final ValueChanged<double> onWeightChanged; // kg
   final ValueChanged<double> onBarChanged; // kg
 
+  @override
+  State<PlateLoader> createState() => _PlateLoaderState();
+}
+
+class _PlateLoaderState extends State<PlateLoader> {
   static const _heights = [104.0, 94.0, 80.0, 64.0, 54.0, 46.0];
   static const _widths = [22.0, 20.0, 18.0, 16.0, 15.0, 14.0];
+
+  /// Plates on ONE side in the order they were added (nearest the bar first).
+  List<double> _stack = [];
+  double _leftover = 0;
+  bool _below = false;
+
+  double _sum(List<double> l) => l.fold(0.0, (a, b) => a + b);
+
+  /// Keeps [_stack] if it still matches the weight, otherwise re-derives it.
+  void _sync(double w, double bar, List<double> plates) {
+    final total = bar + 2 * (_sum(_stack) + _leftover);
+    if (!_below && (total - w).abs() < 0.01) return;
+    if (_below && w < bar - 0.001) return;
+    final load = derivePlates(w, bar, plates);
+    _stack = [...load.perSide];
+    _leftover = load.leftover;
+    _below = load.belowBar;
+  }
 
   Widget _collar() => Container(
     width: 7,
@@ -62,21 +88,21 @@ class PlateLoader extends StatelessWidget {
     ),
   );
 
-  /// One side of the bar. Heaviest plate sits next to the bar.
-  Widget _half(
-    List<double> perSide, {
+  /// One side of the bar. The first plate added sits next to the bar.
+  Widget _half({
     required bool left,
-    required double w,
-    required double bar,
     required List<double> plates,
-    required void Function(double) setDisplay,
+    required void Function(int) onRemove,
   }) {
-    final order = left ? perSide.reversed.toList() : perSide;
+    final n = _stack.length;
+    // Display order from the outer edge of the sleeve towards the bar.
+    final order = left
+        ? [for (var k = n - 1; k >= 0; k--) k]
+        : [for (var k = 0; k < n; k++) k];
     return Expanded(
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // sleeve
           Container(
             height: 12,
             decoration: BoxDecoration(
@@ -95,14 +121,11 @@ class PlateLoader extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (var k = 0; k < order.length; k++)
+                  for (final k in order)
                     GestureDetector(
-                      key: Key(
-                        'plate_rm${left ? 'l' : ''}_${index}_'
-                        '${left ? order.length - 1 - k : k}',
-                      ),
-                      onTap: () => setDisplay(removePlate(w, bar, order[k])),
-                      child: _plateBox(order[k], plates),
+                      key: Key('plate_rm${left ? 'l' : ''}_${widget.index}_$k'),
+                      onTap: () => onRemove(k),
+                      child: _plateBox(_stack[k], plates),
                     ),
                 ],
               ),
@@ -120,7 +143,7 @@ class PlateLoader extends StatelessWidget {
       height: _heights[i],
       margin: const EdgeInsets.symmetric(horizontal: 1),
       decoration: BoxDecoration(
-        color: _plateColor(p, unit),
+        color: _plateColor(p, widget.unit),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: Colors.black26, width: 0.5),
       ),
@@ -142,13 +165,37 @@ class PlateLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unit = widget.unit;
+    final t = widget.t;
+    final index = widget.index;
     final u = unit.label;
     final plates = plateOptions(unit);
-    final bar = kgToDisplay(effectiveBarKg(barKg, unit), unit);
-    final w = (kgToDisplay(weightKg, unit) * 1000).round() / 1000;
-    final load = derivePlates(w, bar, plates);
+    final bar = kgToDisplay(effectiveBarKg(widget.barKg, unit), unit);
+    final w = (kgToDisplay(widget.weightKg, unit) * 1000).round() / 1000;
+    _sync(w, bar, plates);
 
-    void setDisplay(double v) => onWeightChanged(displayToKg(v, unit));
+    void setDisplay(double v) => widget.onWeightChanged(displayToKg(v, unit));
+
+    void add(double p) {
+      final base = _below ? bar : w;
+      _stack = [..._stack, p];
+      _below = false;
+      setDisplay(((base + 2 * p) * 1000).round() / 1000);
+    }
+
+    void removeAt(int k) {
+      final p = _stack[k];
+      _stack = [..._stack]..removeAt(k);
+      final v = ((w - 2 * p) * 1000).round() / 1000;
+      setDisplay(v < bar ? bar : v);
+    }
+
+    void reset() {
+      _stack = [];
+      _leftover = 0;
+      _below = false;
+      setDisplay(bar);
+    }
 
     return Container(
       key: Key('plate_loader_$index'),
@@ -183,14 +230,7 @@ class PlateLoader extends StatelessWidget {
             ),
             child: Row(
               children: [
-                _half(
-                  load.perSide,
-                  left: true,
-                  w: w,
-                  bar: bar,
-                  plates: plates,
-                  setDisplay: setDisplay,
-                ),
+                _half(left: true, plates: plates, onRemove: removeAt),
                 _collar(),
                 Container(
                   width: 52,
@@ -210,14 +250,7 @@ class PlateLoader extends StatelessWidget {
                   ),
                 ),
                 _collar(),
-                _half(
-                  load.perSide,
-                  left: false,
-                  w: w,
-                  bar: bar,
-                  plates: plates,
-                  setDisplay: setDisplay,
-                ),
+                _half(left: false, plates: plates, onRemove: removeAt),
               ],
             ),
           ),
@@ -226,50 +259,50 @@ class PlateLoader extends StatelessWidget {
             t.tr('プレートをタップで外す', 'Tap a plate to remove it'),
             style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
           ),
-          if (load.belowBar)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                t.tr(
-                  'バー(${_fmt(bar)} $u)より軽い重さです',
-                  'Lighter than the bar (${_fmt(bar)} $u)',
-                ),
-                key: Key('plate_below_$index'),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.warningAmber,
-                ),
-              ),
-            )
-          else if (load.perSide.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                t.tr('バーのみ', 'Bar only'),
-                key: Key('plate_empty_$index'),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.textMedium,
-                ),
+          // Fixed-height status line so the buttons below never jump.
+          SizedBox(
+            height: 34,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: _below
+                    ? Text(
+                        t.tr(
+                          'バー(${_fmt(bar)} $u)より軽い重さです',
+                          'Lighter than the bar (${_fmt(bar)} $u)',
+                        ),
+                        key: Key('plate_below_$index'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.warningAmber,
+                        ),
+                      )
+                    : _leftover > 0
+                    ? Text(
+                        t.tr(
+                          '片側 ${_fmt(_leftover)} $u はプレートで表せません',
+                          '${_fmt(_leftover)} $u per side has no matching plate',
+                        ),
+                        key: Key('plate_leftover_$index'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.warningAmber,
+                        ),
+                      )
+                    : _stack.isEmpty
+                    ? Text(
+                        t.tr('バーのみ', 'Bar only'),
+                        key: Key('plate_empty_$index'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textMedium,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ),
-          if (load.leftover > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                t.tr(
-                  '片側 ${_fmt(load.leftover)} $u はプレートで表せません',
-                  '${_fmt(load.leftover)} $u per side has no matching plate',
-                ),
-                key: Key('plate_leftover_$index'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppTheme.warningAmber,
-                ),
-              ),
-            ),
-          const SizedBox(height: 10),
-          // ---- plate buttons (tap to add a pair)
+          ),
           Text(
             t.tr('プレートを追加 (左右に1枚ずつ)', 'Add plates (one on each side)'),
             style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
@@ -285,56 +318,17 @@ class PlateLoader extends StatelessWidget {
                   label: Text('+${_fmt(p)}'),
                   visualDensity: VisualDensity.compact,
                   side: BorderSide(color: _plateColor(p, unit), width: 2),
-                  onPressed: () => setDisplay(addPlate(w, bar, p)),
+                  onPressed: () => add(p),
                 ),
               ActionChip(
                 key: Key('plate_reset_$index'),
                 avatar: const Icon(Icons.refresh, size: 16),
                 label: Text(t.tr('バーのみ', 'Bar only')),
                 visualDensity: VisualDensity.compact,
-                onPressed: () => setDisplay(bar),
+                onPressed: reset,
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          // ---- live total
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                t.tr('合計', 'Total'),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.textMedium,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${formatWeight(weightKg, unit)} $u',
-                key: Key('plate_total_$index'),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryOrange,
-                ),
-              ),
-            ],
-          ),
-          if (!load.belowBar)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                load.perSide.isEmpty
-                    ? '${_fmt(bar)} $u'
-                    : '${_fmt(bar)} + (${load.perSide.map(_fmt).join(' + ')}) × 2',
-                key: Key('plate_formula_$index'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppTheme.textMedium,
-                ),
-              ),
-            ),
         ],
       ),
     );

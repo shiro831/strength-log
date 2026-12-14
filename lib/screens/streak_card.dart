@@ -375,7 +375,8 @@ class _WeekStrip extends StatelessWidget {
                 stats.weekStart.day + i,
               ),
               trained: stats.weekTrained[i],
-              groups: muscles[DateTime(
+              groups:
+                  muscles[DateTime(
                     stats.weekStart.year,
                     stats.weekStart.month,
                     stats.weekStart.day + i,
@@ -455,7 +456,11 @@ class _DayCell extends StatelessWidget {
                 ),
         ),
         SizedBox(height: 3),
-        MuscleLabel(key: Key('week_muscle_${date.day}'), groups: trained ? groups : const [], ja: ja),
+        MuscleLabel(
+          key: Key('week_muscle_${date.day}'),
+          groups: trained ? groups : const [],
+          ja: ja,
+        ),
       ],
     );
   }

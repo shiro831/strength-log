@@ -51,6 +51,7 @@ dependencies:
   flutter_svg: ^2.0.15
   web: 1.1.1
   archive: 3.6.1
+  http: 1.5.0
 
 dev_dependencies:
   flutter_test:

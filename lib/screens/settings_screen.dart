@@ -12,7 +12,9 @@ import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import '../util/file_io.dart';
 import 'exercise_form.dart';
+import 'ai_key_dialog.dart';
 import 'exercise_list_screen.dart';
+import 'meals_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -253,6 +255,62 @@ class SettingsScreen extends StatelessWidget {
                       onPressed: () => db.deleteBodyWeight(e.id),
                     ),
                   ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _Card(
+            title: t.tr('食事・AI', 'Meals & AI'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.tr(
+                    '食事の写真からPFC(たんぱく質・脂質・炭水化物)を推定できます。あなたのOpenAI APIキーを使います。',
+                    'Estimate protein, fat and carbs from a meal photo with your own OpenAI API key.',
+                  ),
+                  style: const TextStyle(
+                    color: AppTheme.textMedium,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('open_meals'),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const MealsScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.restaurant_outlined),
+                        label: Text(t.tr('食事を記録', 'Meals')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('open_ai_key'),
+                        onPressed: () =>
+                            showOpenAiKeyDialog(context, db: db, t: t),
+                        icon: Icon(
+                          db.openAiKey == null ? Icons.key : Icons.check_circle,
+                          color: db.openAiKey == null
+                              ? null
+                              : AppTheme.successGreen,
+                        ),
+                        label: Text(
+                          db.openAiKey == null
+                              ? t.tr('APIキー', 'API key')
+                              : t.tr('キー設定済', 'Key set'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

@@ -1,0 +1,475 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_database.dart';
+import '../data/models/meal.dart';
+import '../l10n/format.dart';
+import '../l10n/strings.dart';
+import '../theme/app_theme.dart';
+import 'meal_edit_screen.dart';
+
+const Color kProteinColor = AppTheme.primary;
+const Color kFatColor = AppTheme.warningAmber;
+const Color kCarbColor = AppTheme.successGreen;
+
+/// Day view of the food log: totals for the day (P / F / C and kcal) and the
+/// meals eaten, with one-tap photo logging.
+class MealsScreen extends StatefulWidget {
+  const MealsScreen({super.key, this.now});
+  final DateTime? now;
+
+  @override
+  State<MealsScreen> createState() => _MealsScreenState();
+}
+
+class _MealsScreenState extends State<MealsScreen> {
+  late DateTime _day = _d(widget.now ?? DateTime.now());
+
+  static DateTime _d(DateTime x) => DateTime(x.year, x.month, x.day);
+  DateTime get _today => _d(widget.now ?? DateTime.now());
+
+  void _shift(int n) =>
+      setState(() => _day = DateTime(_day.year, _day.month, _day.day + n));
+
+  Future<void> _add({bool photo = false}) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => MealEditScreen(day: _day, startWithPhoto: photo),
+    ),
+  );
+
+  Future<void> _edit(Meal m) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => MealEditScreen(day: _day, initial: m),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final db = context.watch<AppDatabase>();
+    final t = Strings(db.settings.isJa);
+    final meals = db.mealsOn(_day);
+    final total = MacroTotals.of(meals);
+    final isToday = _day == _today;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(t.tr('食事', 'Meals'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const Key('meal_prev'),
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => _shift(-1),
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    isToday
+                        ? '${t.tr('今日', 'Today')} · ${formatDate(_day, t.ja)}'
+                        : formatDate(_day, t.ja, withYear: true),
+                    key: const Key('meal_day_title'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('meal_next'),
+                icon: const Icon(Icons.chevron_right),
+                onPressed: isToday ? null : () => _shift(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          MacroSummary(total: total, t: t),
+          const SizedBox(height: 16),
+          if (meals.isEmpty)
+            Container(
+              key: const Key('meals_empty'),
+              decoration: AppTheme.cardDecoration(),
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  t.tr(
+                    'まだ食事が記録されていません。\n写真を撮るか、数字を入力して記録できます。',
+                    'No meals yet.\nTake a photo or enter the numbers.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.textMedium),
+                ),
+              ),
+            ),
+          for (final m in meals)
+            _MealTile(meal: m, t: t, onTap: () => _edit(m)),
+        ],
+      ),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FloatingActionButton.small(
+            key: const Key('meal_add_manual'),
+            heroTag: 'meal_manual',
+            tooltip: t.tr('数字を入力', 'Enter numbers'),
+            onPressed: () => _add(),
+            child: const Icon(Icons.edit_outlined),
+          ),
+          const SizedBox(height: 10),
+          FloatingActionButton.extended(
+            key: const Key('meal_add_photo'),
+            heroTag: 'meal_photo',
+            onPressed: () => _add(photo: true),
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: Text(t.tr('写真で記録', 'Log by photo')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Big P / F / C numbers plus kcal and an energy-share bar.
+class MacroSummary extends StatelessWidget {
+  const MacroSummary({super.key, required this.total, required this.t});
+  final MacroTotals total;
+  final Strings t;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = total.energyShare;
+    int flex(double v) => (v * 1000).round().clamp(0, 1000);
+    return Container(
+      key: const Key('macro_summary'),
+      decoration: AppTheme.cardDecoration(),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${total.kcal.round()}',
+                key: const Key('total_kcal'),
+                style: const TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.textDark,
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 5),
+                child: Text(
+                  'kcal',
+                  style: TextStyle(color: AppTheme.textMedium),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _Macro(
+                k: 'p',
+                letter: 'P',
+                label: t.tr('たんぱく質', 'Protein'),
+                grams: total.protein,
+                color: kProteinColor,
+              ),
+              _Macro(
+                k: 'f',
+                letter: 'F',
+                label: t.tr('脂質', 'Fat'),
+                grams: total.fat,
+                color: kFatColor,
+              ),
+              _Macro(
+                k: 'c',
+                letter: 'C',
+                label: t.tr('炭水化物', 'Carbs'),
+                grams: total.carbs,
+                color: kCarbColor,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              height: 8,
+              child: total.kcal <= 0
+                  ? const ColoredBox(color: AppTheme.border)
+                  : Row(
+                      children: [
+                        if (flex(share.p) > 0)
+                          Expanded(
+                            flex: flex(share.p),
+                            child: const ColoredBox(color: kProteinColor),
+                          ),
+                        if (flex(share.f) > 0)
+                          Expanded(
+                            flex: flex(share.f),
+                            child: const ColoredBox(color: kFatColor),
+                          ),
+                        if (flex(share.c) > 0)
+                          Expanded(
+                            flex: flex(share.c),
+                            child: const ColoredBox(color: kCarbColor),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+          if (total.kcal > 0) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                t.tr(
+                  'エネルギー比  P ${(share.p * 100).round()}% / F ${(share.f * 100).round()}% / C ${(share.c * 100).round()}%',
+                  'Energy share  P ${(share.p * 100).round()}% / F ${(share.f * 100).round()}% / C ${(share.c * 100).round()}%',
+                ),
+                style: const TextStyle(
+                  color: AppTheme.textMedium,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Macro extends StatelessWidget {
+  const _Macro({
+    required this.k,
+    required this.letter,
+    required this.label,
+    required this.grams,
+    required this.color,
+  });
+  final String k;
+  final String letter;
+  final String label;
+  final double grams;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Column(
+      children: [
+        Text(
+          '${formatGrams(grams)}g',
+          key: Key('total_$k'),
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+        Text(
+          '$letter · $label',
+          style: const TextStyle(color: AppTheme.textMedium, fontSize: 11),
+        ),
+      ],
+    ),
+  );
+}
+
+class _MealTile extends StatelessWidget {
+  const _MealTile({required this.meal, required this.t, required this.onTap});
+  final Meal meal;
+  final Strings t;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: InkWell(
+      key: Key('meal_${meal.id}'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        decoration: AppTheme.cardDecoration(),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '${meal.slot.label(t.ja)} · ${formatTime(meal.date)}',
+                  style: const TextStyle(
+                    color: AppTheme.textMedium,
+                    fontSize: 12,
+                  ),
+                ),
+                if (meal.ai) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.auto_awesome,
+                    size: 13,
+                    color: AppTheme.primary,
+                  ),
+                ],
+                const Spacer(),
+                Text(
+                  '${meal.kcal.round()} kcal',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              meal.name,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                _chip('P', meal.protein, kProteinColor),
+                const SizedBox(width: 12),
+                _chip('F', meal.fat, kFatColor),
+                const SizedBox(width: 12),
+                _chip('C', meal.carbs, kCarbColor),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _chip(String l, double g, Color c) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: '$l ',
+          style: TextStyle(color: c, fontWeight: FontWeight.w800),
+        ),
+        TextSpan(text: '${formatGrams(g)}g'),
+      ],
+    ),
+    style: const TextStyle(fontSize: 13),
+  );
+}
+
+/// Compact "today's PFC" card for the home screen. Tapping opens [MealsScreen].
+class MealsHomeCard extends StatelessWidget {
+  const MealsHomeCard({super.key, required this.db, required this.t});
+  final AppDatabase db;
+  final Strings t;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    final meals = db.mealsOn(DateTime(today.year, today.month, today.day));
+    final total = MacroTotals.of(meals);
+    return InkWell(
+      key: const Key('meals_home_card'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const MealsScreen()),
+      ),
+      child: Container(
+        decoration: AppTheme.cardDecoration(),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.restaurant_outlined,
+                  size: 20,
+                  color: AppTheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  t.tr('今日の食事', "Today's meals"),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                const Spacer(),
+                if (meals.isNotEmpty)
+                  Text(
+                    '${total.kcal.round()} kcal',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                const Icon(Icons.chevron_right, color: AppTheme.primary),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (meals.isEmpty)
+              Row(
+                children: [
+                  const Icon(
+                    Icons.photo_camera_outlined,
+                    size: 18,
+                    color: AppTheme.textMedium,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      t.tr(
+                        '写真を撮ってPFCを記録しよう',
+                        'Snap a photo to log your macros',
+                      ),
+                      style: const TextStyle(color: AppTheme.textMedium),
+                    ),
+                  ),
+                ],
+              )
+            else
+              Row(
+                key: const Key('home_macros'),
+                children: [
+                  _HomeMacro('P', total.protein, kProteinColor),
+                  _HomeMacro('F', total.fat, kFatColor),
+                  _HomeMacro('C', total.carbs, kCarbColor),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeMacro extends StatelessWidget {
+  const _HomeMacro(this.letter, this.grams, this.color);
+  final String letter;
+  final double grams;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$letter ',
+            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+          ),
+          TextSpan(
+            text: '${formatGrams(grams)}g',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+      style: const TextStyle(fontSize: 16),
+    ),
+  );
+}

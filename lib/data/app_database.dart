@@ -7,6 +7,7 @@ import 'exercise_library.dart';
 import 'models/app_settings.dart';
 import 'models/body_weight_entry.dart';
 import 'models/exercise_def.dart';
+import 'models/meal.dart';
 import 'models/routine.dart';
 import 'models/workout_session.dart';
 
@@ -25,11 +26,13 @@ class ImportSummary {
   final int routines;
   final int bodyWeights;
   final int customExercises;
+  final int meals;
   const ImportSummary({
     required this.sessions,
     required this.routines,
     required this.bodyWeights,
     required this.customExercises,
+    this.meals = 0,
   });
 }
 
@@ -47,6 +50,7 @@ class AppDatabase extends ChangeNotifier {
     this._custom,
     this._rest,
     this._kv,
+    this._meals,
   );
 
   static const sessionsBoxName = 'v2_sessions';
@@ -55,6 +59,7 @@ class AppDatabase extends ChangeNotifier {
   static const customExercisesBoxName = 'v2_custom_exercises';
   static const restOverridesBoxName = 'v2_rest_overrides';
   static const kvBoxName = 'v2_kv';
+  static const mealsBoxName = 'v2_meals';
 
   final Box<String> _sessions;
   final Box<String> _routines;
@@ -62,6 +67,7 @@ class AppDatabase extends ChangeNotifier {
   final Box<String> _custom;
   final Box<int> _rest;
   final Box<String> _kv;
+  final Box<String> _meals;
 
   static Future<AppDatabase> open() async => AppDatabase._(
     await Hive.openBox<String>(sessionsBoxName),
@@ -70,6 +76,7 @@ class AppDatabase extends ChangeNotifier {
     await Hive.openBox<String>(customExercisesBoxName),
     await Hive.openBox<int>(restOverridesBoxName),
     await Hive.openBox<String>(kvBoxName),
+    await Hive.openBox<String>(mealsBoxName),
   );
 
   // ---------------------------------------------------------------- helpers
@@ -186,6 +193,69 @@ class AppDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------------ meals
+
+  /// Newest first.
+  List<Meal> allMeals() {
+    final list = _readAll(_meals, Meal.fromJson)
+      ..sort((a, b) => b.date.compareTo(a.date));
+    return list;
+  }
+
+  /// Meals on one calendar day, oldest first (the order they were eaten).
+  List<Meal> mealsOn(DateTime day) =>
+      allMeals()
+          .where(
+            (m) =>
+                m.date.year == day.year &&
+                m.date.month == day.month &&
+                m.date.day == day.day,
+          )
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+
+  Future<void> saveMeal(Meal m) async {
+    await _meals.put(m.id, jsonEncode(m.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> deleteMeal(String id) async {
+    await _meals.delete(id);
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------------ AI key
+  //
+  // The OpenAI key lives only in this browser's storage. It is deliberately
+  // NOT part of [exportBackup] / settings, so a shared or uploaded backup can
+  // never leak it.
+
+  static const defaultOpenAiModel = 'gpt-4.1-mini';
+
+  String? get openAiKey {
+    final k = _kv.get('openai_key');
+    return (k == null || k.trim().isEmpty) ? null : k.trim();
+  }
+
+  String get openAiModel {
+    final m = _kv.get('openai_model');
+    return (m == null || m.trim().isEmpty) ? defaultOpenAiModel : m.trim();
+  }
+
+  Future<void> saveOpenAi({String? key, String? model}) async {
+    if (key != null) {
+      key.trim().isEmpty
+          ? await _kv.delete('openai_key')
+          : await _kv.put('openai_key', key.trim());
+    }
+    if (model != null) {
+      model.trim().isEmpty
+          ? await _kv.delete('openai_model')
+          : await _kv.put('openai_model', model.trim());
+    }
+    notifyListeners();
+  }
+
   // -------------------------------------------------------------- exercises
 
   List<ExerciseDef> customExercises() =>
@@ -278,6 +348,7 @@ class AppDatabase extends ChangeNotifier {
       'bodyWeights': allBodyWeights().map((b) => b.toJson()).toList(),
       'customExercises': customExercises().map((e) => e.toJson()).toList(),
       'restOverrides': {for (final k in _rest.keys) k as String: _rest.get(k)},
+      'meals': allMeals().map((m) => m.toJson()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(data);
   }
@@ -323,6 +394,7 @@ class AppDatabase extends ChangeNotifier {
     final routines = parse('routines', Routine.fromJson);
     final weights = parse('bodyWeights', BodyWeightEntry.fromJson);
     final custom = parse('customExercises', ExerciseDef.fromJson);
+    final meals = parse('meals', Meal.fromJson); // absent in older backups
     AppSettings? newSettings;
     if (root['settings'] is Map) {
       try {
@@ -348,6 +420,7 @@ class AppDatabase extends ChangeNotifier {
       await _bodyWeights.clear();
       await _custom.clear();
       await _rest.clear();
+      await _meals.clear();
     }
     await _sessions.putAll({
       for (final s in sessions) s.id: jsonEncode(s.toJson()),
@@ -362,6 +435,7 @@ class AppDatabase extends ChangeNotifier {
       for (final e in custom) e.id: jsonEncode(e.toJson()),
     });
     await _rest.putAll(rest);
+    await _meals.putAll({for (final m in meals) m.id: jsonEncode(m.toJson())});
     if (newSettings != null && replace) await saveSettings(newSettings);
     notifyListeners();
 
@@ -370,6 +444,7 @@ class AppDatabase extends ChangeNotifier {
       routines: routines.length,
       bodyWeights: weights.length,
       customExercises: custom.length,
+      meals: meals.length,
     );
   }
 
@@ -380,6 +455,7 @@ class AppDatabase extends ChangeNotifier {
     await _bodyWeights.clear();
     await _custom.clear();
     await _rest.clear();
+    await _meals.clear();
     await _kv.clear();
     notifyListeners();
   }

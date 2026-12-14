@@ -4,15 +4,13 @@ import 'package:flutter_app/data/models/workout_session.dart';
 import 'package:flutter_app/data/training_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-SetEntry _set(DateTime d, {bool warmup = false}) => SetEntry(
-  weightKg: 50,
-  reps: 10,
-  isWarmup: warmup,
-  completedAt: d,
-);
+SetEntry _set(DateTime d, {bool warmup = false}) =>
+    SetEntry(weightKg: 50, reps: 10, isWarmup: warmup, completedAt: d);
 
-SessionExercise _ex(String id, int n, DateTime d) =>
-    SessionExercise(exerciseId: id, sets: [for (var i = 0; i < n; i++) _set(d)]);
+SessionExercise _ex(String id, int n, DateTime d) => SessionExercise(
+  exerciseId: id,
+  sets: [for (var i = 0; i < n; i++) _set(d)],
+);
 
 WorkoutSession _s(DateTime d, List<SessionExercise> ex) => WorkoutSession(
   id: d.toIso8601String(),

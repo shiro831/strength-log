@@ -14,6 +14,7 @@ import '../theme/app_theme.dart';
 import 'active_session_screen.dart';
 import '../data/training_stats.dart';
 import 'history_screen.dart';
+import 'meals_screen.dart';
 import 'streak_card.dart';
 import '../data/companion.dart';
 import 'companion_card.dart';
@@ -87,6 +88,8 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _StartCard(c: c, t: t),
+        const SizedBox(height: 16),
+        MealsHomeCard(db: db, t: t),
         const SizedBox(height: 16),
         Container(
           decoration: AppTheme.cardDecoration(),

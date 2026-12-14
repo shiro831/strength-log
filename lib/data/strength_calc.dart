@@ -77,6 +77,18 @@ class StrengthCalc {
     return best;
   }
 
+  /// Best Epley estimate among the working sets in [sets] only (no history).
+  /// 0 when there is nothing usable.
+  static double bestEstimate(Iterable<SetEntry> sets) {
+    var best = 0.0;
+    for (final s in sets) {
+      if (s.isWarmup) continue;
+      final e = epley1RM(s.weightKg, s.reps);
+      if (e > best) best = e;
+    }
+    return best;
+  }
+
   /// 1RM summary for [exerciseId]: finished history plus the working sets of
   /// the session in progress ([today]).
   static OneRepMax oneRepMax(

@@ -7,6 +7,7 @@ import '../data/app_database.dart';
 import '../data/models/exercise_def.dart';
 import '../data/models/taxonomy.dart';
 import '../data/models/workout_session.dart';
+import '../data/strength_calc.dart';
 import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
@@ -851,6 +852,12 @@ class _ExerciseCardState extends State<_ExerciseCard> {
               ),
             _SetBanner(
               index: widget.index,
+              title: _warmup
+                  ? t.warmup
+                  : t.tr(
+                      '${widget.exercise.workingSets.length + 1}セット目',
+                      'Set ${widget.exercise.workingSets.length + 1}',
+                    ),
               weightText: isBw && _weightKg == 0
                   ? t.tr('自重', 'BW')
                   : formatWeight(_weightKg, unit),
@@ -889,13 +896,18 @@ class _ExerciseCardState extends State<_ExerciseCard> {
             const SizedBox(height: 8),
             OneRepMaxBadge(
               key: Key('one_rm_log_${widget.index}'),
-              rm: c.oneRepMax(
-                widget.exercise.exerciseId,
-                widget.exercise.workingSets,
+              // Today's sets only (not past sessions).
+              rm: OneRepMax(
+                estimatedKg: StrengthCalc.bestEstimate(
+                  widget.exercise.workingSets,
+                ),
               ),
               unit: unit,
               t: t,
-              pendingKg: _reps == 1 && !_warmup ? _weightKg : null,
+              label: t.tr('今日の推定1RM', "Today's est. 1RM"),
+              estimateNote: t.tr('今日のセットから計算', "Calculated from today's sets"),
+              // live: what the set being entered would be worth
+              pendingKg: _warmup ? null : epley1RM(_weightKg, _reps),
               compact: true,
             ),
             const SizedBox(height: 10),
@@ -1041,45 +1053,240 @@ class _LoggedSetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.read<SessionController>();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: set.isWarmup
-                  ? AppTheme.warningAmber.withValues(alpha: 0.2)
-                  : AppTheme.primary.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              set.isWarmup ? t.warmupShort : '$number',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              '${formatWeight(set.weightKg, unit)} ${unit.label} × ${set.reps}'
-              '${set.rpe != null ? '   @${set.rpe}' : ''}',
-              key: Key('set_${exerciseIndex}_$setIndex'),
-              style: const TextStyle(fontSize: 16),
-            ),
-          ),
-          IconButton(
-            key: Key('del_set_${exerciseIndex}_$setIndex'),
-            tooltip: t.deleteSet,
-            icon: const Icon(Icons.close, size: 18),
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 44, height: 30),
-            onPressed: () => c.deleteSet(exerciseIndex, setIndex),
-          ),
-        ],
+    return InkWell(
+      key: Key('edit_set_${exerciseIndex}_$setIndex'),
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (_) => _EditSetDialog(
+          exerciseIndex: exerciseIndex,
+          setIndex: setIndex,
+          set: set,
+          number: number,
+          unit: unit,
+          t: t,
+          controller: c,
+        ),
       ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: set.isWarmup
+                    ? AppTheme.warningAmber.withValues(alpha: 0.2)
+                    : AppTheme.primary.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                set.isWarmup ? t.warmupShort : '$number',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '${formatWeight(set.weightKg, unit)} ${unit.label} × ${set.reps}'
+                '${set.rpe != null ? '   @${set.rpe}' : ''}',
+                key: Key('set_${exerciseIndex}_$setIndex'),
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+            IconButton(
+              key: Key('del_set_${exerciseIndex}_$setIndex'),
+              tooltip: t.deleteSet,
+              icon: const Icon(Icons.close, size: 18),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 30),
+              onPressed: () => c.deleteSet(exerciseIndex, setIndex),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Edit a logged set (weight, reps, RPE, warm-up flag) or delete it.
+class _EditSetDialog extends StatefulWidget {
+  const _EditSetDialog({
+    required this.exerciseIndex,
+    required this.setIndex,
+    required this.set,
+    required this.number,
+    required this.unit,
+    required this.t,
+    required this.controller,
+  });
+
+  final int exerciseIndex;
+  final int setIndex;
+  final SetEntry set;
+  final int number;
+  final WeightUnit unit;
+  final Strings t;
+  final SessionController controller;
+
+  @override
+  State<_EditSetDialog> createState() => _EditSetDialogState();
+}
+
+class _EditSetDialogState extends State<_EditSetDialog> {
+  late final TextEditingController _w;
+  late int _reps;
+  late double? _rpe;
+  late bool _warmup;
+
+  @override
+  void initState() {
+    super.initState();
+    _w = TextEditingController(
+      text: formatWeight(widget.set.weightKg, widget.unit),
+    );
+    _reps = widget.set.reps;
+    _rpe = widget.set.rpe;
+    _warmup = widget.set.isWarmup;
+  }
+
+  @override
+  void dispose() {
+    _w.dispose();
+    super.dispose();
+  }
+
+  double? get _weightKg {
+    final v = double.tryParse(_w.text.trim().replaceAll(',', '.'));
+    return v == null ? null : displayToKg(v, widget.unit);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final title = _warmup
+        ? t.tr('ウォームアップを編集', 'Edit warm-up set')
+        : t.tr('${widget.number}セット目を編集', 'Edit set ${widget.number}');
+    return AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const Key('edit_weight'),
+              controller: _w,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
+              ),
+              decoration: InputDecoration(
+                labelText: '${t.weight} (${widget.unit.label})',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text(t.reps),
+                const Spacer(),
+                IconButton.filledTonal(
+                  key: const Key('edit_reps_minus'),
+                  onPressed: _reps > 1 ? () => setState(() => _reps--) : null,
+                  icon: const Icon(Icons.remove),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    '$_reps',
+                    key: const Key('edit_reps'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton.filledTonal(
+                  key: const Key('edit_reps_plus'),
+                  onPressed: () => setState(() => _reps++),
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              t.rpe,
+              style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
+            ),
+            Wrap(
+              spacing: 4,
+              children: [
+                for (final v in const [7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0])
+                  ChoiceChip(
+                    key: Key('edit_rpe_$v'),
+                    label: Text(
+                      v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v',
+                    ),
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    selected: _rpe == v,
+                    onSelected: (sel) => setState(() => _rpe = sel ? v : null),
+                  ),
+              ],
+            ),
+            CheckboxListTile(
+              key: const Key('edit_warmup'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _warmup,
+              title: Text(t.warmup),
+              onChanged: (v) => setState(() => _warmup = v ?? false),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('edit_delete'),
+          onPressed: () {
+            widget.controller.deleteSet(widget.exerciseIndex, widget.setIndex);
+            Navigator.pop(context);
+          },
+          child: Text(
+            t.tr('削除', 'Delete'),
+            style: const TextStyle(color: AppTheme.errorRed),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('edit_save'),
+          onPressed: () {
+            final kg = _weightKg;
+            if (kg == null) return;
+            widget.controller.updateSet(
+              widget.exerciseIndex,
+              widget.setIndex,
+              widget.set.copyWith(
+                weightKg: kg,
+                reps: _reps,
+                rpe: _rpe,
+                clearRpe: _rpe == null,
+                isWarmup: _warmup,
+              ),
+            );
+            Navigator.pop(context);
+          },
+          child: Text(t.save),
+        ),
+      ],
     );
   }
 }
@@ -1167,6 +1374,7 @@ class _WeightNudge extends StatelessWidget {
 class _SetBanner extends StatelessWidget {
   const _SetBanner({
     required this.index,
+    required this.title,
     required this.weightText,
     required this.unitLabel,
     required this.reps,
@@ -1177,6 +1385,7 @@ class _SetBanner extends StatelessWidget {
   });
 
   final int index;
+  final String title;
   final String weightText;
   final String unitLabel;
   final int reps;
@@ -1214,54 +1423,72 @@ class _SetBanner extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 10)],
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  InkWell(
-                    key: Key('w_${index}_value'),
-                    onTap: onTapWeight,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(weightText, style: big()),
-                        if (unitLabel.isNotEmpty) ...[
-                          const SizedBox(width: 4),
-                          Text(unitLabel, style: small()),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text('×', style: big().copyWith(fontWeight: FontWeight.w400)),
-                  const SizedBox(width: 12),
-                  InkWell(
-                    key: Key('r_${index}_value'),
-                    onTap: onTapReps,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text('$reps', style: big()),
-                        const SizedBox(width: 4),
-                        Text(repsLabel, style: small()),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          Text(
+            title,
+            key: Key('set_title_$index'),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xE6FFFFFF),
             ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 10)],
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      InkWell(
+                        key: Key('w_${index}_value'),
+                        onTap: onTapWeight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(weightText, style: big()),
+                            if (unitLabel.isNotEmpty) ...[
+                              const SizedBox(width: 4),
+                              Text(unitLabel, style: small()),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '×',
+                        style: big().copyWith(fontWeight: FontWeight.w400),
+                      ),
+                      const SizedBox(width: 12),
+                      InkWell(
+                        key: Key('r_${index}_value'),
+                        onTap: onTapReps,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text('$reps', style: big()),
+                            const SizedBox(width: 4),
+                            Text(repsLabel, style: small()),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

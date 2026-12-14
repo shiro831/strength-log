@@ -21,7 +21,15 @@ class OneRepMaxBadge extends StatelessWidget {
     required this.t,
     this.pendingKg,
     this.compact = false,
+    this.label,
+    this.estimateNote,
   });
+
+  /// Replaces the default "1RM" caption.
+  final String? label;
+
+  /// Replaces the default note under an estimated value.
+  final String? estimateNote;
 
   final OneRepMax rm;
   final WeightUnit unit;
@@ -43,7 +51,8 @@ class OneRepMaxBadge extends StatelessWidget {
     final beats =
         pendingKg != null &&
         pendingKg! > 0 &&
-        (shown == null || pendingKg! > shown + 0.0001);
+        shown != null &&
+        pendingKg! > shown + 0.0001;
 
     final String main;
     if (actual != null) {
@@ -56,7 +65,10 @@ class OneRepMaxBadge extends StatelessWidget {
 
     final notes = <String>[];
     if (isEstimate) {
-      notes.add(t.tr('推定値(過去の記録から計算)', 'Estimated from your logged sets'));
+      notes.add(
+        estimateNote ??
+            t.tr('推定値(過去の記録から計算)', 'Estimated from your logged sets'),
+      );
     } else if (rm.todayKg != null && rm.todayKg != actual) {
       notes.add('${t.tr('今日', 'Today')} ${_w(rm.todayKg!)}');
     } else if (rm.todayKg != null) {
@@ -87,7 +99,7 @@ class OneRepMaxBadge extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.tr('1RM', '1RM'),
+                  label ?? '1RM',
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppTheme.textMedium,

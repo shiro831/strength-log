@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import 'exercise_picker.dart';
 import 'dumbbell_picker.dart';
 import 'plate_loader.dart';
+import 'reps_picker.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
   const ActiveSessionScreen({super.key});
@@ -527,14 +528,11 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 ),
             ],
             const SizedBox(height: 8),
-            _Stepper(
-              keyPrefix: 'r_${widget.index}',
-              label: t.reps,
-              valueText: '$_reps',
-              onMinus: () => setState(() {
-                if (_reps > 1) _reps--;
-              }),
-              onPlus: () => setState(() => _reps++),
+            RepsPicker(
+              index: widget.index,
+              reps: _reps,
+              t: t,
+              onChanged: (n) => setState(() => _reps = n),
               onTapValue: () async {
                 final v = await _askNumber(
                   context,
@@ -556,40 +554,29 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                     color: AppTheme.textMedium,
                   ),
                 ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final v in const [
-                          6.0,
-                          7.0,
-                          7.5,
-                          8.0,
-                          8.5,
-                          9.0,
-                          9.5,
-                          10.0,
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: ChoiceChip(
-                              key: Key('rpe_${widget.index}_$v'),
-                              label: Text(
-                                v == v.roundToDouble()
-                                    ? v.toStringAsFixed(0)
-                                    : v.toString(),
-                              ),
-                              selected: _rpe == v,
-                              visualDensity: VisualDensity.compact,
-                              onSelected: (sel) =>
-                                  setState(() => _rpe = sel ? v : null),
-                            ),
+                for (final v in const [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: ChoiceChip(
+                        key: Key('rpe_${widget.index}_$v'),
+                        label: SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            v.toStringAsFixed(0),
+                            textAlign: TextAlign.center,
                           ),
-                      ],
+                        ),
+                        showCheckmark: false,
+                        labelPadding: EdgeInsets.zero,
+                        padding: EdgeInsets.zero,
+                        selected: _rpe == v,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (sel) =>
+                            setState(() => _rpe = sel ? v : null),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
             Row(

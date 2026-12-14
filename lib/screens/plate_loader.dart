@@ -50,6 +50,96 @@ class PlateLoader extends StatelessWidget {
   final ValueChanged<double> onWeightChanged; // kg
   final ValueChanged<double> onBarChanged; // kg
 
+  static const _heights = [104.0, 94.0, 80.0, 64.0, 54.0, 46.0];
+  static const _widths = [22.0, 20.0, 18.0, 16.0, 15.0, 14.0];
+
+  Widget _collar() => Container(
+    width: 7,
+    height: 40,
+    decoration: BoxDecoration(
+      color: const Color(0xFF374151),
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
+
+  /// One side of the bar. Heaviest plate sits next to the bar.
+  Widget _half(
+    List<double> perSide, {
+    required bool left,
+    required double w,
+    required double bar,
+    required List<double> plates,
+    required void Function(double) setDisplay,
+  }) {
+    final order = left ? perSide.reversed.toList() : perSide;
+    return Expanded(
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // sleeve
+          Container(
+            height: 12,
+            decoration: BoxDecoration(
+              color: const Color(0xFFB0B7C3),
+              borderRadius: BorderRadius.horizontal(
+                left: Radius.circular(left ? 4 : 0),
+                right: Radius.circular(left ? 0 : 4),
+              ),
+            ),
+          ),
+          Align(
+            alignment: left ? Alignment.centerRight : Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: left ? Alignment.centerRight : Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var k = 0; k < order.length; k++)
+                    GestureDetector(
+                      key: Key(
+                        'plate_rm${left ? 'l' : ''}_${index}_'
+                        '${left ? order.length - 1 - k : k}',
+                      ),
+                      onTap: () => setDisplay(removePlate(w, bar, order[k])),
+                      child: _plateBox(order[k], plates),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _plateBox(double p, List<double> plates) {
+    final i = plates.indexOf(p).clamp(0, _heights.length - 1);
+    return Container(
+      width: _widths[i],
+      height: _heights[i],
+      margin: const EdgeInsets.symmetric(horizontal: 1),
+      decoration: BoxDecoration(
+        color: _plateColor(p, unit),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: Colors.black26, width: 0.5),
+      ),
+      alignment: Alignment.center,
+      child: RotatedBox(
+        quarterTurns: 3,
+        child: Text(
+          _fmt(p),
+          maxLines: 1,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: i >= 4 ? 9 : 11,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final u = unit.label;
@@ -81,83 +171,87 @@ class PlateLoader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          // ---- bar
-          Row(
-            children: [
-              SizedBox(
-                width: 36,
-                child: Text(
-                  t.tr('バー', 'Bar'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textMedium,
+          // ---- illustration: plates on both sides of the bar (tap = remove)
+          Container(
+            key: Key('bar_${index}_${_fmt(bar)}'),
+            height: 116,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+            ),
+            child: Row(
+              children: [
+                _half(
+                  load.perSide,
+                  left: true,
+                  w: w,
+                  bar: bar,
+                  plates: plates,
+                  setDisplay: setDisplay,
+                ),
+                _collar(),
+                Container(
+                  width: 52,
+                  height: 18,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF6B7280),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: Text(
+                    '${_fmt(bar)} $u',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                key: Key('bar_${index}_${_fmt(bar)}'),
-                '${_fmt(bar)} $u',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                _collar(),
+                _half(
+                  load.perSide,
+                  left: false,
+                  w: w,
+                  bar: bar,
+                  plates: plates,
+                  setDisplay: setDisplay,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          // ---- loaded plates (tap to remove)
-          Text(
-            t.tr('片側のプレート (タップで外す)', 'Plates per side (tap to remove)'),
-            style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
+              ],
+            ),
           ),
           const SizedBox(height: 6),
+          Text(
+            t.tr('プレートをタップで外す', 'Tap a plate to remove it'),
+            style: const TextStyle(fontSize: 11, color: AppTheme.textMedium),
+          ),
           if (load.belowBar)
-            Text(
-              t.tr(
-                'バー(${_fmt(bar)} $u)より軽い重さです',
-                'Lighter than the bar (${_fmt(bar)} $u)',
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.tr(
+                  'バー(${_fmt(bar)} $u)より軽い重さです',
+                  'Lighter than the bar (${_fmt(bar)} $u)',
+                ),
+                key: Key('plate_below_$index'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.warningAmber,
+                ),
               ),
-              key: Key('plate_below_$index'),
-              style: const TextStyle(fontSize: 12, color: AppTheme.warningAmber),
             )
           else if (load.perSide.isEmpty)
-            Text(
-              t.tr('バーのみ', 'Bar only'),
-              key: Key('plate_empty_$index'),
-              style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
-            )
-          else
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (var i = 0; i < load.perSide.length; i++)
-                  InkWell(
-                    key: Key('plate_rm_${index}_$i'),
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => setDisplay(
-                      removePlate(w, bar, load.perSide[i]),
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _plateColor(load.perSide[i], unit),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        _fmt(load.perSide[i]),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.tr('バーのみ', 'Bar only'),
+                key: Key('plate_empty_$index'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textMedium,
+                ),
+              ),
             ),
           if (load.leftover > 0)
             Padding(

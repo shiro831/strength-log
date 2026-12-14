@@ -188,8 +188,9 @@ void main() {
     for (final id in ['triceps', 'shoulders']) {
       final f = find.byKey(Key('form_sec_$id'));
       await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
       await tester.tap(f);
-      await tester.pump();
+      await tester.pumpAndSettle();
     }
     await tester.tap(find.byKey(const Key('custom_save')));
     await tester.pumpAndSettle();

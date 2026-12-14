@@ -76,6 +76,35 @@ class SettingsScreen extends StatelessWidget {
                     fontSize: 11,
                   ),
                 ),
+                const SizedBox(height: 14),
+                Text(
+                  t.tr('ホームのパートナー', 'Home companion'),
+                  style: const TextStyle(color: AppTheme.textMedium),
+                ),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  key: const Key('companion_toggle'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: 'cat',
+                      label: Text(
+                        t.tr('猫', 'Cat'),
+                        key: const Key('companion_cat'),
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: 'dog',
+                      label: Text(
+                        t.tr('ブルテリア', 'Bull terrier'),
+                        key: const Key('companion_dog'),
+                      ),
+                    ),
+                  ],
+                  selected: {st.companion},
+                  onSelectionChanged: (v) =>
+                      db.saveSettings(st.copyWith(companion: v.first)),
+                ),
               ],
             ),
           ),

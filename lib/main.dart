@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
@@ -55,6 +56,16 @@ class FitFlowApp extends StatelessWidget {
         title: 'FitFlow',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
+        // Pin the locale to Japanese. The bundled Noto Sans CJK JP has `locl`
+        // glyph variants; without this an iPhone set to Chinese makes Flutter
+        // pick the zh forms and the Japanese kanji are drawn Chinese-style.
+        locale: const Locale('ja'),
+        supportedLocales: const [Locale('ja'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         home: const MainScreen(),
       ),
     );

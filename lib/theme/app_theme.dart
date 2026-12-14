@@ -36,10 +36,16 @@ class AppTheme {
     end: Alignment.centerRight,
   );
 
+  /// Every explicit TextStyle in the theme names this family. A TextStyle
+  /// without one (e.g. the AppBar title) replaces the inherited style, loses
+  /// the bundled font and falls back to a browser CJK font - on web that was
+  /// Noto Sans SC, so titles were drawn with Chinese glyph forms.
+  static const String _font = 'NotoSansJP';
+
   // Light Theme
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
-    fontFamily: 'NotoSansJP',
+    fontFamily: _font,
     colorScheme: ColorScheme.light(
       primary: primary,
       primaryContainer: primarySoft,
@@ -60,10 +66,15 @@ class AppTheme {
       backgroundColor: Colors.white,
       side: const BorderSide(color: border),
       secondaryLabelStyle: const TextStyle(
+        fontFamily: _font,
         color: Colors.white,
         fontWeight: FontWeight.bold,
       ),
-      labelStyle: const TextStyle(color: textDark, fontWeight: FontWeight.w600),
+      labelStyle: const TextStyle(
+        fontFamily: _font,
+        color: textDark,
+        fontWeight: FontWeight.w600,
+      ),
     ),
 
     // AppBar Theme
@@ -73,6 +84,7 @@ class AppTheme {
       elevation: 0,
       centerTitle: true,
       titleTextStyle: TextStyle(
+        fontFamily: _font,
         fontSize: 20,
         fontWeight: FontWeight.bold,
         color: textDark,
@@ -95,7 +107,11 @@ class AppTheme {
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: _font,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
 
@@ -104,7 +120,11 @@ class AppTheme {
       style: TextButton.styleFrom(
         foregroundColor: primary,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: _font,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
 
@@ -138,8 +158,13 @@ class AppTheme {
       unselectedItemColor: textMedium,
       type: BottomNavigationBarType.fixed,
       elevation: 8,
-      selectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      selectedLabelStyle: TextStyle(
+        fontFamily: _font,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
       unselectedLabelStyle: TextStyle(
+        fontFamily: _font,
         fontSize: 12,
         fontWeight: FontWeight.normal,
       ),
@@ -148,36 +173,43 @@ class AppTheme {
     // Text Theme
     textTheme: const TextTheme(
       displayLarge: TextStyle(
+        fontFamily: _font,
         fontSize: 28,
         fontWeight: FontWeight.bold,
         color: textDark,
       ),
       displayMedium: TextStyle(
+        fontFamily: _font,
         fontSize: 24,
         fontWeight: FontWeight.bold,
         color: textDark,
       ),
       displaySmall: TextStyle(
+        fontFamily: _font,
         fontSize: 20,
         fontWeight: FontWeight.bold,
         color: textDark,
       ),
       bodyLarge: TextStyle(
+        fontFamily: _font,
         fontSize: 16,
         fontWeight: FontWeight.normal,
         color: textDark,
       ),
       bodyMedium: TextStyle(
+        fontFamily: _font,
         fontSize: 14,
         fontWeight: FontWeight.normal,
         color: textMedium,
       ),
       bodySmall: TextStyle(
+        fontFamily: _font,
         fontSize: 12,
         fontWeight: FontWeight.normal,
         color: textMedium,
       ),
       labelLarge: TextStyle(
+        fontFamily: _font,
         fontSize: 16,
         fontWeight: FontWeight.w600,
         color: textDark,

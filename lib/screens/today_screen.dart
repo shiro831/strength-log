@@ -77,6 +77,8 @@ class TodayScreen extends StatelessWidget {
           muscles: dayMuscleGroups(sessions, defs),
         ),
         const SizedBox(height: 16),
+        MealsHomeCard(db: db, t: t),
+        const SizedBox(height: 16),
         CompanionCard(
           state: CompanionState.from(
             sessions,
@@ -88,8 +90,6 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _StartCard(c: c, t: t),
-        const SizedBox(height: 16),
-        MealsHomeCard(db: db, t: t),
         const SizedBox(height: 16),
         Container(
           decoration: AppTheme.cardDecoration(),

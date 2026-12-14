@@ -214,32 +214,6 @@ class MacroSummary extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _Macro(
-                k: 'p',
-                letter: 'P',
-                label: t.tr('たんぱく質', 'Protein'),
-                grams: total.protein,
-                color: kProteinColor,
-              ),
-              _Macro(
-                k: 'f',
-                letter: 'F',
-                label: t.tr('脂質', 'Fat'),
-                grams: total.fat,
-                color: kFatColor,
-              ),
-              _Macro(
-                k: 'c',
-                letter: 'C',
-                label: t.tr('炭水化物', 'Carbs'),
-                grams: total.carbs,
-                color: kCarbColor,
-              ),
-            ],
-          ),
           if (showShare) ...[
             const SizedBox(height: 12),
             ClipRRect(
@@ -290,42 +264,6 @@ class MacroSummary extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Macro extends StatelessWidget {
-  const _Macro({
-    required this.k,
-    required this.letter,
-    required this.label,
-    required this.grams,
-    required this.color,
-  });
-  final String k;
-  final String letter;
-  final String label;
-  final double grams;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Text(
-          '${formatGrams(grams)}g',
-          key: Key('total_$k'),
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: color,
-          ),
-        ),
-        Text(
-          '$letter · $label',
-          style: const TextStyle(color: AppTheme.textMedium, fontSize: 11),
-        ),
-      ],
-    ),
-  );
 }
 
 class _MealTile extends StatelessWidget {
@@ -414,9 +352,16 @@ class MealsHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
-    final meals = db.mealsOn(DateTime(today.year, today.month, today.day));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final meals = db.mealsOn(today);
     final total = MacroTotals.of(meals);
+    final estimator = EnergyEstimator(
+      profile: db.settings.energyProfile,
+      weights: db.allBodyWeights(),
+      sessions: db.finishedSessions(),
+    );
+    final spend = estimator.on(today)?.total;
     return InkWell(
       key: const Key('meals_home_card'),
       borderRadius: BorderRadius.circular(12),
@@ -451,7 +396,8 @@ class MealsHomeCard extends StatelessWidget {
                 const Spacer(),
                 if (meals.isNotEmpty)
                   Text(
-                    '${total.kcal.round()} kcal',
+                    '${kcalText(total.kcal)} kcal',
+                    key: const Key('home_kcal'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 const Icon(Icons.chevron_right, color: AppTheme.primary),
@@ -481,12 +427,76 @@ class MealsHomeCard extends StatelessWidget {
             else
               Row(
                 key: const Key('home_macros'),
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _HomeMacro('P', total.protein, kProteinColor),
-                  _HomeMacro('F', total.fat, kFatColor),
-                  _HomeMacro('C', total.carbs, kCarbColor),
+                  MacroDonutChart(
+                    total: total,
+                    size: 92,
+                    ring: 13,
+                    hole: 32,
+                    kcalSize: 15,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _HomeMacro(
+                          'P',
+                          t.tr('タンパク質', 'Protein'),
+                          total.protein,
+                          kProteinColor,
+                        ),
+                        _HomeMacro(
+                          'F',
+                          t.tr('脂質', 'Fat'),
+                          total.fat,
+                          kFatColor,
+                        ),
+                        _HomeMacro(
+                          'C',
+                          t.tr('炭水化物', 'Carbs'),
+                          total.carbs,
+                          kCarbColor,
+                        ),
+                        if (spend != null) ...[
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              t.tr(
+                                '推定消費 ${kcalText(spend)} kcal',
+                                'Est. spend ${kcalText(spend)} kcal',
+                              ),
+                              key: const Key('home_spend'),
+                              style: const TextStyle(
+                                color: AppTheme.textMedium,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
+            const SizedBox(height: 14),
+            Text(
+              t.tr('この7日間のカロリー', 'Calories, last 7 days'),
+              style: const TextStyle(
+                color: AppTheme.textMedium,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            MiniKcalChart(
+              key: const Key('home_chart'),
+              end: today,
+              byDay: macrosByDay(db.allMeals()),
+              estimator: estimator,
+              t: t,
+            ),
           ],
         ),
       ),
@@ -495,27 +505,31 @@ class MealsHomeCard extends StatelessWidget {
 }
 
 class _HomeMacro extends StatelessWidget {
-  const _HomeMacro(this.letter, this.grams, this.color);
+  const _HomeMacro(this.letter, this.label, this.grams, this.color);
   final String letter;
+  final String label;
   final double grams;
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$letter ',
-            style: TextStyle(color: color, fontWeight: FontWeight.w800),
-          ),
-          TextSpan(
-            text: '${formatGrams(grams)}g',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-      style: const TextStyle(fontSize: 16),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('$letter  $label', style: const TextStyle(fontSize: 13)),
+        ),
+        Text(
+          '${formatGrams(grams)}g',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ],
     ),
   );
 }

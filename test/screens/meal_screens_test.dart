@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_app/screens/companion_card.dart';
 import 'package:flutter_app/data/app_database.dart';
 import 'package:flutter_app/data/models/body_weight_entry.dart';
 import 'package:flutter_app/data/models/meal.dart';
@@ -261,18 +262,13 @@ void main() {
     await tester.pumpWidget(app(db, MealsScreen(now: day)));
     await tester.pump();
     expect(find.byKey(const Key('meals_empty')), findsNothing);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('total_p'))).data,
-      '60g',
-    ); // protein total
-    expect(
-      tester.widget<Text>(find.byKey(const Key('total_f'))).data,
-      '15g',
-    ); // fat total
-    expect(
-      tester.widget<Text>(find.byKey(const Key('total_c'))).data,
-      '90g',
-    ); // carbs total
+    // the P / F / C grams are shown once, in the donut card (not under kcal)
+    expect(find.byKey(const Key('total_p')), findsNothing);
+    expect(find.byKey(const Key('total_f')), findsNothing);
+    expect(find.byKey(const Key('total_c')), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const Key('donut_g_p'))).data, '60g');
+    expect(tester.widget<Text>(find.byKey(const Key('donut_g_f'))).data, '15g');
+    expect(tester.widget<Text>(find.byKey(const Key('donut_g_c'))).data, '90g');
     expect(find.byKey(const Key('total_kcal')), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('total_kcal'))).data,
@@ -319,6 +315,7 @@ void main() {
     );
     await tester.pump();
     expect(find.byKey(const Key('home_macros')), findsOneWidget);
+    expect(find.byKey(const Key('home_chart')), findsOneWidget);
     expect(find.textContaining('410'), findsWidgets);
   });
 }
@@ -331,7 +328,8 @@ void energyAndTabTests() {
     expect(find.byKey(const Key('energy_setup')), findsOneWidget);
     expect(find.byKey(const Key('energy_total')), findsNothing);
     expect(find.byKey(const Key('macro_donut')), findsOneWidget);
-    expect(find.byKey(const Key('trend_kcal')), findsOneWidget);
+    expect(find.byKey(const Key('trend_chart')), findsOneWidget);
+    expect(find.byKey(const Key('trend_empty')), findsOneWidget);
   });
 
   testWidgets('with body data it compares intake with expenditure', (
@@ -370,9 +368,20 @@ void energyAndTabTests() {
       '54%',
     ); // 400 / 740
     expect(find.byKey(const Key('trend_avg')), findsOneWidget);
+    expect(find.byKey(const Key('trend_pfc_avg')), findsOneWidget);
+    // there is one combined chart (no separate PFC card) and the ranges switch
+    expect(find.byKey(const Key('trend_pfc')), findsNothing);
     await tester.tap(find.byKey(const Key('trend_30')));
     await tester.pump();
-    expect(find.byKey(const Key('trend_pfc')), findsOneWidget);
+    expect(find.byKey(const Key('trend_chart')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('trend_1y')));
+    await tester.pump();
+    expect(find.byKey(const Key('trend_note')), findsOneWidget);
+    expect(find.byKey(const Key('trend_avg')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('trend_10y')));
+    await tester.pump();
+    expect(find.byKey(const Key('trend_note')), findsOneWidget);
+    expect(find.byKey(const Key('trend_avg')), findsOneWidget);
   });
 
   testWidgets('body data dialog validates and saves profile + weight', (
@@ -434,5 +443,24 @@ void energyAndTabTests() {
     await tester.tap(find.byKey(const Key('tab_meals')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('macro_summary')), findsOneWidget);
+  });
+
+  testWidgets('home shows the meals card above the companion', (tester) async {
+    final db = await openDb(tester);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppDatabase>.value(value: db),
+          ChangeNotifierProvider<SessionController>(
+            create: (_) => SessionController(db),
+          ),
+        ],
+        child: const MaterialApp(home: MainScreen()),
+      ),
+    );
+    await tester.pump();
+    final meals = tester.getTopLeft(find.byKey(const Key('meals_home_card')));
+    final pet = tester.getTopLeft(find.byType(CompanionCard));
+    expect(meals.dy, lessThan(pet.dy));
   });
 }

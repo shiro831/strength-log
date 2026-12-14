@@ -8,6 +8,7 @@ import 'models/app_settings.dart';
 import 'models/body_weight_entry.dart';
 import 'models/exercise_def.dart';
 import 'models/meal.dart';
+import 'models/meal_preset.dart';
 import 'models/plan.dart';
 import 'models/routine.dart';
 import 'models/workout_session.dart';
@@ -225,6 +226,31 @@ class AppDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------------------------------------------------------- meal presets
+
+  /// "Typical meals" for one-tap logging. Until the user changes the list the
+  /// built-in suggestions are returned (nothing is stored for them).
+  List<MealPreset> mealPresets() {
+    final raw = _kv.get('meal_presets');
+    if (raw == null) return defaultMealPresets(settings.isJa);
+    try {
+      return [
+        for (final o in jsonDecode(raw) as List)
+          MealPreset.fromJson(Map<String, dynamic>.from(o as Map)),
+      ];
+    } catch (_) {
+      return defaultMealPresets(settings.isJa);
+    }
+  }
+
+  Future<void> saveMealPresets(List<MealPreset> list) async {
+    await _kv.put(
+      'meal_presets',
+      jsonEncode([for (final p in list) p.toJson()]),
+    );
+    notifyListeners();
+  }
+
   // ------------------------------------------------------------ plan / goal
 
   TrainingPlan? get trainingPlan {
@@ -426,6 +452,7 @@ class AppDatabase extends ChangeNotifier {
       'customExercises': customExercises().map((e) => e.toJson()).toList(),
       'restOverrides': {for (final k in _rest.keys) k as String: _rest.get(k)},
       'meals': allMeals().map((m) => m.toJson()).toList(),
+      'mealPresets': mealPresets().map((p) => p.toJson()).toList(),
       'plan': {
         if (trainingPlan != null) 'training': trainingPlan!.toJson(),
         'planned': [for (final d in plannedDays()) d.toJson()],
@@ -477,6 +504,9 @@ class AppDatabase extends ChangeNotifier {
     final weights = parse('bodyWeights', BodyWeightEntry.fromJson);
     final custom = parse('customExercises', ExerciseDef.fromJson);
     final meals = parse('meals', Meal.fromJson); // absent in older backups
+    final presets = root['mealPresets'] is List
+        ? parse('mealPresets', MealPreset.fromJson)
+        : null;
     AppSettings? newSettings;
     if (root['settings'] is Map) {
       try {
@@ -546,6 +576,20 @@ class AppDatabase extends ChangeNotifier {
     await _rest.putAll(rest);
     await _meals.putAll({for (final m in meals) m.id: jsonEncode(m.toJson())});
     if (newSettings != null && replace) await saveSettings(newSettings);
+    if (presets != null) {
+      final byId = replace
+          ? <String, MealPreset>{}
+          : {for (final p in mealPresets()) p.id: p};
+      for (final p in presets) {
+        byId[p.id] = p;
+      }
+      await _kv.put(
+        'meal_presets',
+        jsonEncode([for (final p in byId.values) p.toJson()]),
+      );
+    } else if (replace) {
+      await _kv.delete('meal_presets');
+    }
     if (replace) {
       await _kv.delete('training_plan');
       await _kv.delete('planned_days');

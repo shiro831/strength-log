@@ -10,6 +10,7 @@ import '../data/energy.dart';
 import 'energy_profile_dialog.dart';
 import 'meal_charts.dart';
 import 'meal_edit_screen.dart';
+import 'meal_presets.dart';
 import 'section_label.dart';
 import 'tab_request.dart';
 
@@ -95,6 +96,8 @@ class _MealsScreenState extends State<MealsScreen> {
           ),
           const SizedBox(height: 8),
           MacroSummary(total: total, t: t, showShare: false),
+          const SizedBox(height: 12),
+          QuickMealsCard(day: _day, isToday: isToday, now: widget.now),
           const SizedBox(height: 12),
           MacroDonutCard(total: total, t: t),
           const SizedBox(height: 12),

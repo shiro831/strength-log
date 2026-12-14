@@ -260,4 +260,56 @@ void main() {
       expect(bench.matches(''), isTrue);
     });
   });
+
+  group('bestPerformance', () {
+    final d1 = DateTime(2025, 1, 1);
+    final d2 = DateTime(2025, 1, 8);
+    final d3 = DateTime(2025, 1, 15);
+
+    test('returns the whole session that holds the best e1RM', () {
+      final sessions = [
+        session('a', d1, {
+          'squat': [set(100, 5, d1), set(90, 5, d1)],
+        }),
+        session('b', d2, {
+          'squat': [set(80, 8, d2), set(80, 8, d2)],
+        }),
+        session('c', d3, {
+          'squat': [set(60, 10, d3)],
+        }),
+      ];
+      final best = StrengthCalc.bestPerformance('squat', sessions)!;
+      expect(best.date, d1);
+      expect(best.sets.length, 2);
+    });
+
+    test('ignores warm-ups, unfinished sessions and other exercises', () {
+      final sessions = [
+        session('a', d1, {
+          'squat': [set(200, 5, d1, warmup: true), set(60, 5, d1)],
+        }),
+        session('b', d2, {
+          'squat': [set(150, 5, d2)],
+        }, finished: false),
+        session('c', d3, {
+          'bench': [set(150, 5, d3)],
+        }),
+      ];
+      final best = StrengthCalc.bestPerformance('squat', sessions)!;
+      expect(best.date, d1);
+      expect(StrengthCalc.bestPerformance('deadlift', sessions), isNull);
+    });
+
+    test('bodyweight sets with no added load are ranked by reps', () {
+      final sessions = [
+        session('a', d1, {
+          'pullup': [set(0, 8, d1)],
+        }),
+        session('b', d2, {
+          'pullup': [set(0, 12, d2)],
+        }),
+      ];
+      expect(StrengthCalc.bestPerformance('pullup', sessions)!.date, d2);
+    });
+  });
 }

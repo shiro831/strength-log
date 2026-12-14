@@ -10,6 +10,7 @@ import '../data/models/workout_session.dart';
 import '../l10n/strings.dart';
 import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
+import 'compare_charts.dart';
 import 'exercise_picker.dart';
 import 'dumbbell_picker.dart';
 import 'plate_loader.dart';
@@ -24,6 +25,24 @@ class ActiveSessionScreen extends StatefulWidget {
 
 class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   Timer? _ticker;
+  int _exIndex = 0; // selected exercise (parent tab)
+  final _tabScroll = ScrollController();
+  final Map<int, GlobalKey> _tabKeys = {};
+
+  void _selectExercise(int i) {
+    setState(() => _exIndex = i);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _tabKeys[i]?.currentContext;
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(
+          ctx,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -38,13 +57,19 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _tabScroll.dispose();
     super.dispose();
   }
 
   Future<void> _addExercise() async {
     final c = context.read<SessionController>();
     final id = await showExercisePicker(context);
-    if (id != null) await c.addExercise(id);
+    if (id == null) return;
+    await c.addExercise(id);
+    if (!mounted) return;
+    // Jump to the exercise that was just added (the last tab).
+    final n = c.session?.exercises.length ?? 0;
+    if (n > 0) _selectExercise(n - 1);
   }
 
   Future<void> _finish(Strings t) async {
@@ -178,11 +203,11 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
       ),
       body: Column(
         children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-              children: [
-                if (s.exercises.isEmpty)
+          if (s.exercises.isEmpty)
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 48),
                     child: Column(
@@ -201,26 +226,48 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
                       ],
                     ),
                   ),
-                for (var i = 0; i < s.exercises.length; i++)
-                  _ExerciseCard(
-                    key: ValueKey('ex_${i}_${s.exercises[i].exerciseId}'),
-                    index: i,
-                    exercise: s.exercises[i],
-                    def: defs[s.exercises[i].exerciseId],
+                  OutlinedButton.icon(
+                    key: const Key('add_exercise'),
+                    onPressed: _addExercise,
+                    icon: const Icon(Icons.add),
+                    label: Text(t.addExercise),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
                   ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const Key('add_exercise'),
-                  onPressed: _addExercise,
-                  icon: const Icon(Icons.add),
-                  label: Text(t.addExercise),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
+                ],
+              ),
+            )
+          else ...[
+            _ExerciseTabBar(
+              names: [
+                for (final e in s.exercises)
+                  defs[e.exerciseId]?.name(db.settings.isJa) ?? e.exerciseId,
               ],
+              selected: _exIndex.clamp(0, s.exercises.length - 1),
+              controller: _tabScroll,
+              keyFor: (i) => _tabKeys.putIfAbsent(i, GlobalKey.new),
+              onSelect: _selectExercise,
+              onAdd: _addExercise,
+              addTooltip: t.addExercise,
             ),
-          ),
+            Expanded(
+              // Every exercise page stays alive so a half-entered set is not
+              // lost when switching tabs.
+              child: IndexedStack(
+                index: _exIndex.clamp(0, s.exercises.length - 1),
+                children: [
+                  for (var i = 0; i < s.exercises.length; i++)
+                    _ExercisePage(
+                      key: ValueKey('ex_${i}_${s.exercises[i].exerciseId}'),
+                      index: i,
+                      exercise: s.exercises[i],
+                      def: defs[s.exercises[i].exerciseId],
+                    ),
+                ],
+              ),
+            ),
+          ],
           if (c.restActive) _RestBar(t: t),
         ],
       ),
@@ -313,11 +360,347 @@ class _RestBar extends StatelessWidget {
   }
 }
 
+// ------------------------------------------------------- exercise tab bar
+
+/// Parent tabs: one per exercise, scrolls sideways. The "+" stays pinned.
+class _ExerciseTabBar extends StatelessWidget {
+  const _ExerciseTabBar({
+    required this.names,
+    required this.selected,
+    required this.controller,
+    required this.keyFor,
+    required this.onSelect,
+    required this.onAdd,
+    required this.addTooltip,
+  });
+
+  final List<String> names;
+  final int selected;
+  final ScrollController controller;
+  final GlobalKey Function(int) keyFor;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onAdd;
+  final String addTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      elevation: 1,
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                key: const Key('exercise_tabs'),
+                controller: controller,
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < names.length; i++)
+                      InkWell(
+                        key: keyFor(i),
+                        onTap: () => onSelect(i),
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: i == selected
+                                    ? AppTheme.primary
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            names[i],
+                            key: Key('ex_tab_$i'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: i == selected
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
+                              color: i == selected
+                                  ? AppTheme.primary
+                                  : AppTheme.textMedium,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('add_exercise'),
+              tooltip: addTooltip,
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_circle_outline),
+              color: AppTheme.primary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------- exercise page
+
+/// One exercise: child tabs "record" (enter the current set) and "list"
+/// (every set done today + comparison charts).
+class _ExercisePage extends StatefulWidget {
+  const _ExercisePage({
+    super.key,
+    required this.index,
+    required this.exercise,
+    required this.def,
+  });
+
+  final int index;
+  final SessionExercise exercise;
+  final ExerciseDef? def;
+
+  @override
+  State<_ExercisePage> createState() => _ExercisePageState();
+}
+
+class _ExercisePageState extends State<_ExercisePage> {
+  int _sub = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final db = context.watch<AppDatabase>();
+    final t = Strings(db.settings.isJa);
+    final n = widget.exercise.sets.length;
+
+    Widget pill(int i, String label, IconData icon, Key key) {
+      final on = _sub == i;
+      return Expanded(
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _sub = i),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: on
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.primary.withValues(alpha: 0.18),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 17,
+                  color: on ? AppTheme.primary : AppTheme.textMedium,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w500,
+                    color: on ? AppTheme.primary : AppTheme.textMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: AppTheme.primarySoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                pill(
+                  0,
+                  t.tr('記録', 'Log'),
+                  Icons.edit_note,
+                  Key('sub_log_${widget.index}'),
+                ),
+                pill(
+                  1,
+                  n == 0
+                      ? t.tr('本日の一覧', 'Today')
+                      : t.tr('本日の一覧 ($n)', 'Today ($n)'),
+                  Icons.show_chart,
+                  Key('sub_list_${widget.index}'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: _sub,
+            children: [
+              ListView(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+                children: [
+                  _ExerciseCard(
+                    index: widget.index,
+                    exercise: widget.exercise,
+                    def: widget.def,
+                  ),
+                ],
+              ),
+              _SetListTab(
+                index: widget.index,
+                exercise: widget.exercise,
+                def: widget.def,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Child tab 2: every set done today for this exercise, plus line charts that
+/// compare today with last time and with the all-time best session.
+class _SetListTab extends StatelessWidget {
+  const _SetListTab({
+    required this.index,
+    required this.exercise,
+    required this.def,
+  });
+
+  final int index;
+  final SessionExercise exercise;
+  final ExerciseDef? def;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<SessionController>();
+    final db = context.watch<AppDatabase>();
+    final t = Strings(db.settings.isJa);
+    final unit = db.settings.unit;
+    final working = exercise.workingSets;
+    final volume = working.fold<double>(0, (a, e) => a + e.volume);
+    final last = c.lastPerformance(exercise.exerciseId);
+    final best = c.bestPerformance(exercise.exerciseId);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+      children: [
+        Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t.tr('今日のセット', "Today's sets"),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (working.isNotEmpty)
+                      Text(
+                        '${working.length} ${t.sets} · '
+                        '${formatWeight(volume, unit)} ${unit.label}',
+                        key: Key('list_summary_$index'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textMedium,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (exercise.sets.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text(
+                      t.tr(
+                        'まだ記録がありません。「記録」タブでセットを記録しましょう。',
+                        'Nothing logged yet. Log a set in the Log tab.',
+                      ),
+                      key: Key('list_empty_$index'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textMedium,
+                      ),
+                    ),
+                  ),
+                for (var i = 0; i < exercise.sets.length; i++)
+                  _LoggedSetRow(
+                    exerciseIndex: index,
+                    setIndex: i,
+                    set: exercise.sets[i],
+                    number: _workingNumberOf(exercise, i),
+                    unit: unit,
+                    t: t,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: SetComparisonCharts(
+              today: working,
+              last: last,
+              best: best,
+              unit: unit,
+              t: t,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Display number: warm-ups show "W", working sets count 1, 2, 3...
+int _workingNumberOf(SessionExercise ex, int index) {
+  var n = 0;
+  for (var i = 0; i <= index; i++) {
+    if (!ex.sets[i].isWarmup) n++;
+  }
+  return n;
+}
+
 // ------------------------------------------------------------ exercise card
 
 class _ExerciseCard extends StatefulWidget {
   const _ExerciseCard({
-    super.key,
     required this.index,
     required this.exercise,
     required this.def,
@@ -445,15 +828,6 @@ class _ExerciseCardState extends State<_ExerciseCard> {
               style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
             ),
             const SizedBox(height: 8),
-            for (var i = 0; i < widget.exercise.sets.length; i++)
-              _LoggedSetRow(
-                exerciseIndex: widget.index,
-                setIndex: i,
-                set: widget.exercise.sets[i],
-                number: _workingNumber(i),
-                unit: unit,
-                t: t,
-              ),
             const Divider(height: 24),
             if (isBw)
               Padding(
@@ -596,15 +970,6 @@ class _ExerciseCardState extends State<_ExerciseCard> {
         ),
       ),
     );
-  }
-
-  /// Display number: warm-ups show "W", working sets count 1, 2, 3...
-  int _workingNumber(int index) {
-    var n = 0;
-    for (var i = 0; i <= index; i++) {
-      if (!widget.exercise.sets[i].isWarmup) n++;
-    }
-    return n;
   }
 
   Future<void> _log(SessionController c, Strings t) async {

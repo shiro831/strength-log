@@ -79,6 +79,46 @@ class StrengthCalc {
     return LastPerformance(best.startedAt, bestSets!);
   }
 
+  /// The finished session in which the lifter hit their best set of
+  /// [exerciseId] (highest estimated 1RM; reps break ties and decide when no
+  /// load was used). Returns that session's working sets, for comparison charts.
+  static LastPerformance? bestPerformance(
+    String exerciseId,
+    Iterable<WorkoutSession> sessions, {
+    String? excludeSessionId,
+  }) {
+    WorkoutSession? bestS;
+    List<SetEntry>? bestSets;
+    var bestE = -1.0;
+    var bestR = -1;
+    for (final s in _finished(sessions)) {
+      if (s.id == excludeSessionId) continue;
+      final sets = s.exercises
+          .where((e) => e.exerciseId == exerciseId)
+          .expand((e) => e.workingSets)
+          .toList();
+      for (final set in sets) {
+        if (set.reps <= 0) continue;
+        final e1 = epley1RM(set.weightKg, set.reps);
+        final better =
+            e1 > bestE ||
+            (e1 == bestE && set.reps > bestR) ||
+            (e1 == bestE &&
+                set.reps == bestR &&
+                bestS != null &&
+                s.startedAt.isAfter(bestS.startedAt));
+        if (better) {
+          bestE = e1;
+          bestR = set.reps;
+          bestS = s;
+          bestSets = sets;
+        }
+      }
+    }
+    if (bestS == null) return null;
+    return LastPerformance(bestS.startedAt, bestSets!);
+  }
+
   static ExercisePRs prs(
     String exerciseId,
     Iterable<WorkoutSession> sessions, {

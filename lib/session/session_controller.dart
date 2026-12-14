@@ -189,6 +189,10 @@ class SessionController extends ChangeNotifier {
   LastPerformance? lastPerformance(String exerciseId) =>
       StrengthCalc.lastPerformance(exerciseId, _history);
 
+  /// Session in which the lifter's best set of [exerciseId] happened.
+  LastPerformance? bestPerformance(String exerciseId) =>
+      StrengthCalc.bestPerformance(exerciseId, _history);
+
   /// Pre-fill for the next set of exercise [index]: repeat what the lifter
   /// just did; for the first working set use last session's matching set.
   ({double weightKg, int reps}) suggestNext(int index) {

@@ -4,8 +4,18 @@ import 'strings.dart';
 const _wdJa = ['月', '火', '水', '木', '金', '土', '日'];
 const _wdEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _moEn = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 String formatDate(DateTime d, bool ja, {bool withYear = false}) {
@@ -19,10 +29,8 @@ String formatDate(DateTime d, bool ja, {bool withYear = false}) {
 String formatTime(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-String _group(String digits) => digits.replaceAllMapped(
-  RegExp(r'(\d)(?=(\d{3})+$)'),
-  (m) => '${m[1]},',
-);
+String _group(String digits) =>
+    digits.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
 
 /// Volume (kg stored) in the user's unit, with thousands separators.
 String formatVolume(double kg, WeightUnit unit) {

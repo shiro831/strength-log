@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
-import 'home_screen.dart';
-import 'workouts_screen.dart';
-import 'statistics_screen.dart';
-import 'plans_screen.dart';
-import 'profile_screen.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_database.dart';
+import '../l10n/strings.dart';
+import 'history_screen.dart';
+import 'progress_screen.dart';
+import 'routines_screen.dart';
+import 'settings_screen.dart';
+import 'today_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -15,56 +19,57 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const WorkoutsScreen(),
-    const StatisticsScreen(),
-    const PlansScreen(),
-    const ProfileScreen(),
-  ];
-
-  final List<NavigationDestination> _destinations = const [
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home),
-      label: 'Home',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.fitness_center_outlined),
-      selectedIcon: Icon(Icons.fitness_center),
-      label: 'Workouts',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.bar_chart_outlined),
-      selectedIcon: Icon(Icons.bar_chart),
-      label: 'Statistics',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.calendar_today_outlined),
-      selectedIcon: Icon(Icons.calendar_today),
-      label: 'Plans',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.person_outline),
-      selectedIcon: Icon(Icons.person),
-      label: 'Profile',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final t = Strings(context.watch<AppDatabase>().settings.isJa);
+    const screens = <Widget>[
+      TodayScreen(),
+      HistoryScreen(),
+      RoutinesScreen(),
+      ProgressScreen(),
+      SettingsScreen(),
+    ];
     return Scaffold(
-      body: SafeArea(child: _screens[_currentIndex]),
+      body: SafeArea(
+        child: IndexedStack(index: _currentIndex, children: screens),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        destinations: _destinations,
+        onDestinationSelected: (i) => setState(() => _currentIndex = i),
         elevation: 8,
         height: 65,
+        destinations: [
+          NavigationDestination(
+            key: const Key('tab_today'),
+            icon: const Icon(Icons.today_outlined),
+            selectedIcon: const Icon(Icons.today),
+            label: t.tr('ホーム', 'Today'),
+          ),
+          NavigationDestination(
+            key: const Key('tab_history'),
+            icon: const Icon(Icons.history),
+            selectedIcon: const Icon(Icons.history),
+            label: t.tr('履歴', 'History'),
+          ),
+          NavigationDestination(
+            key: const Key('tab_routines'),
+            icon: const Icon(Icons.list_alt_outlined),
+            selectedIcon: const Icon(Icons.list_alt),
+            label: t.tr('ルーティン', 'Routines'),
+          ),
+          NavigationDestination(
+            key: const Key('tab_progress'),
+            icon: const Icon(Icons.show_chart),
+            selectedIcon: const Icon(Icons.show_chart),
+            label: t.tr('進捗', 'Progress'),
+          ),
+          NavigationDestination(
+            key: const Key('tab_settings'),
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings),
+            label: t.tr('設定', 'Settings'),
+          ),
+        ],
       ),
     );
   }

@@ -84,6 +84,13 @@ class SessionController extends ChangeNotifier {
     }
   }
 
+  /// Re-reads finished sessions after history was edited or imported, without
+  /// touching the in-progress session or its rest timer.
+  void refreshHistory() {
+    _history = db.finishedSessions();
+    notifyListeners();
+  }
+
   /// Re-reads persisted state (used by tests and after backup import).
   void reload() {
     _restore();
@@ -117,7 +124,8 @@ class SessionController extends ChangeNotifier {
       startedAt: now,
       routineId: routine.id,
       exercises: [
-        for (final i in routine.items) SessionExercise(exerciseId: i.exerciseId),
+        for (final i in routine.items)
+          SessionExercise(exerciseId: i.exerciseId),
       ],
     );
     _session = s;

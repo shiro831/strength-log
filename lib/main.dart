@@ -34,15 +34,6 @@ void main() async {
     if (kDebugMode) debugPrint('Legacy migration failed: $e');
   }
 
-  // Initialize default achievements
-  await StorageService.initializeAchievements();
-
-  // Initialize or get user profile
-  final user = StorageService.getUserProfile();
-  if (kDebugMode) {
-    debugPrint('User initialized: ${user?.name}');
-  }
-
   runApp(FitFlowApp(db: appDb));
 }
 

@@ -404,6 +404,20 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   fontSize: 12,
                 ),
               ),
+            if (c.targetFor(widget.exercise.exerciseId) case final tg?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '${t.tr('目標', 'Target')}: ${tg.targetSets}×${tg.repsMin}-${tg.repsMax}'
+                  '  (${widget.exercise.workingSets.length}/${tg.targetSets})',
+                  key: Key('target_${widget.index}'),
+                  style: const TextStyle(
+                    color: AppTheme.primaryOrange,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             const SizedBox(height: 4),
             Text(
               last == null

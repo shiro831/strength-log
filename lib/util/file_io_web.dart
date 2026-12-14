@@ -25,20 +25,24 @@ Future<String?> pickTextFile() {
   final input = web.document.createElement('input') as web.HTMLInputElement
     ..type = 'file'
     ..accept = '.json,application/json,text/plain';
+  Future<void> readFile() async {
+    final f = input.files?.item(0);
+    if (f == null) {
+      if (!c.isCompleted) c.complete(null);
+      return;
+    }
+    try {
+      final text = (await f.text().toDart).toDart;
+      if (!c.isCompleted) c.complete(text);
+    } catch (_) {
+      if (!c.isCompleted) c.complete(null);
+    }
+  }
+
   input.addEventListener(
     'change',
-    ((web.Event _) async {
-      final f = input.files?.item(0);
-      if (f == null) {
-        if (!c.isCompleted) c.complete(null);
-        return;
-      }
-      try {
-        final text = (await f.text().toDart).toDart;
-        if (!c.isCompleted) c.complete(text);
-      } catch (_) {
-        if (!c.isCompleted) c.complete(null);
-      }
+    ((web.Event _) {
+      readFile();
     }).toJS,
   );
   input.addEventListener(

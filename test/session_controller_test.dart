@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_app/data/app_database.dart';
+import 'package:flutter_app/data/models/routine.dart';
 import 'package:flutter_app/data/models/workout_session.dart';
 import 'package:flutter_app/session/session_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -254,5 +255,76 @@ void main() {
     await c.removeExercise(0);
     expect(c.session!.exercises, isEmpty);
     expect(c.session!.exercises.whereType<SessionExercise>(), isEmpty);
+  });
+
+  group('routines', () {
+    final routine = Routine(
+      id: 'r1',
+      name: 'Push',
+      updatedAt: DateTime(2025, 1, 1),
+      items: const [
+        RoutineItem(
+          exerciseId: 'bench_press',
+          targetSets: 4,
+          repsMin: 5,
+          repsMax: 8,
+          restSec: 150,
+        ),
+        RoutineItem(exerciseId: 'squat', repsMin: 10, restSec: 200),
+      ],
+    );
+
+    test(
+      'start from routine prefills exercises in order and tags routineId',
+      () async {
+        await db.saveRoutine(routine);
+        final s = await c.startFromRoutine(routine);
+        expect(s.routineId, 'r1');
+        expect(s.exercises.map((e) => e.exerciseId), ['bench_press', 'squat']);
+        expect(db.activeSession()!.exercises.length, 2);
+      },
+    );
+
+    test('never overwrites a session already in progress', () async {
+      await db.saveRoutine(routine);
+      final a = await c.start();
+      await c.addExercise('deadlift');
+      final b = await c.startFromRoutine(routine);
+      expect(b.id, a.id);
+      expect(c.session!.exercises.map((e) => e.exerciseId), ['deadlift']);
+    });
+
+    test(
+      'uses routine rest and first-set reps when no history/override',
+      () async {
+        await db.saveRoutine(routine);
+        await c.startFromRoutine(routine);
+        expect(c.suggestNext(0).reps, 5);
+        await c.logSet(0, weightKg: 60, reps: 5);
+        expect(c.restTotalSec, 150);
+        expect(c.targetFor('bench_press')!.targetSets, 4);
+        expect(c.targetFor('deadlift'), isNull);
+      },
+    );
+
+    test(
+      'remembered per-exercise rest override beats the routine rest',
+      () async {
+        await db.saveRoutine(routine);
+        await db.setRestOverride('bench_press', 75);
+        await c.startFromRoutine(routine);
+        await c.logSet(0, weightKg: 60, reps: 5);
+        expect(c.restTotalSec, 75);
+      },
+    );
+
+    test('deleting the routine later does not break the session', () async {
+      await db.saveRoutine(routine);
+      await c.startFromRoutine(routine);
+      await db.deleteRoutine('r1');
+      expect(c.targetFor('bench_press'), isNull);
+      final r = await c.logSet(0, weightKg: 60, reps: 5);
+      expect(r, isNotNull);
+    });
   });
 }

@@ -1,0 +1,391 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_database.dart';
+import '../data/models/body_weight_entry.dart';
+import '../data/models/taxonomy.dart';
+import '../l10n/format.dart';
+import '../l10n/strings.dart';
+import '../session/session_controller.dart';
+import '../theme/app_theme.dart';
+import '../util/file_io.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final db = context.watch<AppDatabase>();
+    final st = db.settings;
+    final t = Strings(st.isJa);
+    final bw = db.allBodyWeights()..sort((a, b) => b.date.compareTo(a.date));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(t.tr('設定', 'Settings'))),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _Card(
+            title: t.tr('表示', 'Display'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.tr('言語', 'Language'),
+                  style: const TextStyle(color: AppTheme.textMedium),
+                ),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  key: const Key('language_toggle'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 'ja', label: Text('日本語')),
+                    ButtonSegment(value: 'en', label: Text('English')),
+                  ],
+                  selected: {st.language},
+                  onSelectionChanged: (v) =>
+                      db.saveSettings(st.copyWith(language: v.first)),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  t.tr('重さの単位', 'Weight unit'),
+                  style: const TextStyle(color: AppTheme.textMedium),
+                ),
+                const SizedBox(height: 6),
+                SegmentedButton<WeightUnit>(
+                  key: const Key('unit_toggle'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: WeightUnit.kg, label: Text('kg')),
+                    ButtonSegment(value: WeightUnit.lb, label: Text('lb')),
+                  ],
+                  selected: {st.unit},
+                  onSelectionChanged: (v) =>
+                      db.saveSettings(st.copyWith(unit: v.first)),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  t.tr(
+                    '記録はkgで保存され、表示だけ切り替わります。',
+                    'Data is stored in kg; only the display changes.',
+                  ),
+                  style: const TextStyle(
+                    color: AppTheme.textLight,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _Card(
+            title: t.tr('デフォルトのレスト', 'Default rest'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const Key('rest_default_minus'),
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () => db.saveSettings(
+                        st.copyWith(
+                          defaultRestSec: (st.defaultRestSec - 15).clamp(
+                            15,
+                            600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        formatSeconds(st.defaultRestSec),
+                        key: const Key('rest_default_value'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('rest_default_plus'),
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () => db.saveSettings(
+                        st.copyWith(
+                          defaultRestSec: (st.defaultRestSec + 15).clamp(
+                            15,
+                            600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  t.tr(
+                    'レスト中に±15秒で変えた種目は、その長さを覚えます。',
+                    'Exercises whose rest you adjust during a set remember that length.',
+                  ),
+                  style: const TextStyle(
+                    color: AppTheme.textLight,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _Card(
+            title: t.tr('体重 (任意)', 'Body weight (optional)'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FilledButton.icon(
+                  key: const Key('add_bodyweight'),
+                  onPressed: () => _addBodyWeight(context, t, st.unit),
+                  icon: const Icon(Icons.add),
+                  label: Text(t.tr('体重を記録', 'Log body weight')),
+                ),
+                const SizedBox(height: 8),
+                if (bw.isEmpty)
+                  Text(
+                    t.tr('まだ記録がありません', 'No entries yet'),
+                    style: const TextStyle(color: AppTheme.textMedium),
+                  ),
+                for (final e in bw.take(5))
+                  ListTile(
+                    key: Key('bw_${e.id}'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${formatWeight(e.kg, st.unit)} ${st.unit.label}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(formatDate(e.date, st.isJa, withYear: true)),
+                    trailing: IconButton(
+                      key: Key('bw_del_${e.id}'),
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => db.deleteBodyWeight(e.id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _Card(
+            title: t.tr('バックアップ', 'Backup'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.tr(
+                    'すべての記録をJSONファイルに書き出せます。機種変更や万一のときに読み込めます。',
+                    'Export everything to a JSON file. Import it later to restore.',
+                  ),
+                  style: const TextStyle(color: AppTheme.textMedium),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('export_backup'),
+                        onPressed: () => _export(context, t),
+                        icon: const Icon(Icons.upload_file),
+                        label: Text(t.tr('書き出し', 'Export')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('import_backup'),
+                        onPressed: () => _import(context, t),
+                        icon: const Icon(Icons.download),
+                        label: Text(t.tr('読み込み', 'Import')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            t.tr(
+              '種目 ${db.exerciseMap().length} 件 · 記録 ${db.finishedSessions().length} 回',
+              '${db.exerciseMap().length} exercises · ${db.finishedSessions().length} workouts',
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.textLight, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addBodyWeight(
+    BuildContext context,
+    Strings t,
+    WeightUnit unit,
+  ) async {
+    final db = context.read<AppDatabase>();
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.tr('体重を記録', 'Log body weight')),
+        content: TextField(
+          key: const Key('bw_input'),
+          controller: c,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(suffixText: unit.label),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            key: const Key('bw_save'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.save),
+          ),
+        ],
+      ),
+    );
+    final text = c.text;
+    c.dispose();
+    if (ok != true) return;
+    final v = double.tryParse(text.replaceAll(',', '.'));
+    if (v == null || v <= 0 || v > 700) return;
+    await db.saveBodyWeight(
+      BodyWeightEntry(
+        id: newId(),
+        date: DateTime.now(),
+        kg: displayToKg(v, unit),
+      ),
+    );
+  }
+
+  Future<void> _export(BuildContext context, Strings t) async {
+    final db = context.read<AppDatabase>();
+    final json = db.exportBackup();
+    final d = DateTime.now();
+    final name =
+        'strength-log-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
+    if (fileIoSupported) {
+      await downloadTextFile(name, json);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${t.tr('書き出しました', 'Exported')}: $name')),
+        );
+      }
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: json));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.tr('クリップボードにコピーしました', 'Copied to clipboard'))),
+      );
+    }
+  }
+
+  Future<void> _import(BuildContext context, Strings t) async {
+    final db = context.read<AppDatabase>();
+    final ctrl = context.read<SessionController>();
+    final messenger = ScaffoldMessenger.of(context);
+    String? text;
+    if (fileIoSupported) {
+      text = await pickTextFile();
+    } else {
+      text = (await Clipboard.getData('text/plain'))?.text;
+    }
+    if (text == null || text.trim().isEmpty) return;
+    if (!context.mounted) return;
+
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.tr('読み込み方法', 'Import mode')),
+        content: Text(
+          t.tr(
+            '「統合」は今のデータを残して追加します(同じIDはファイル側が優先)。'
+                '「置き換え」は今のデータを消してから読み込みます。',
+            'Merge keeps your data and adds the file (file wins on the same id). '
+                'Replace wipes your current data first.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            key: const Key('import_merge'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.tr('統合', 'Merge')),
+          ),
+          TextButton(
+            key: const Key('import_replace'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              t.tr('置き換え', 'Replace'),
+              style: const TextStyle(color: AppTheme.errorRed),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (replace == null) return;
+    try {
+      final r = await db.importBackup(text, replace: replace);
+      ctrl.reload();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            t.tr(
+              '読み込みました: 記録${r.sessions}件 / ルーティン${r.routines}件',
+              'Imported: ${r.sessions} workouts / ${r.routines} routines',
+            ),
+          ),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+    } on BackupException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t.tr('読み込めませんでした', 'Could not import')}: ${e.message}',
+          ),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+    }
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: AppTheme.cardDecoration(),
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        const SizedBox(height: 12),
+        child,
+      ],
+    ),
+  );
+}

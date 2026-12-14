@@ -1,0 +1,356 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_database.dart';
+import '../data/models/exercise_def.dart';
+import '../data/models/routine.dart';
+import '../data/models/taxonomy.dart';
+import '../data/models/workout_session.dart';
+import '../data/strength_calc.dart';
+import '../l10n/format.dart';
+import '../l10n/strings.dart';
+import '../session/session_controller.dart';
+import '../theme/app_theme.dart';
+import 'active_session_screen.dart';
+import 'history_screen.dart';
+
+/// Opens the live session screen, starting a blank session if none is active.
+Future<void> openSession(BuildContext context, {Routine? routine}) async {
+  final c = context.read<SessionController>();
+  if (!c.hasActive) {
+    if (routine != null) {
+      await c.startFromRoutine(routine);
+    } else {
+      await c.start();
+    }
+  }
+  if (!context.mounted) return;
+  await Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const ActiveSessionScreen()),
+  );
+}
+
+class TodayScreen extends StatelessWidget {
+  const TodayScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final db = context.watch<AppDatabase>();
+    final c = context.watch<SessionController>();
+    final s = db.settings;
+    final t = Strings(s.isJa);
+    final sessions = db.finishedSessions();
+    final week = startOfWeek(DateTime.now());
+    final thisWeek = sessions
+        .where((x) => !x.startedAt.isBefore(week))
+        .toList();
+    final weekSets = thisWeek.fold<int>(
+      0,
+      (n, x) =>
+          n + x.exercises.fold<int>(0, (m, e) => m + e.workingSets.length),
+    );
+    final weekVol = thisWeek.fold<double>(0, (v, x) => v + x.totalVolumeKg);
+    final routines = db.allRoutines();
+    final defs = db.exerciseMap();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Strength Log',
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.textDark,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _StartCard(c: c, t: t),
+        const SizedBox(height: 16),
+        Container(
+          decoration: AppTheme.cardDecoration(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.tr('今週', 'This week'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _Stat(
+                    key: const Key('stat_days'),
+                    label: t.tr('トレーニング日', 'Days'),
+                    value: '${StrengthCalc.trainingDaysInWeek(sessions, week)}',
+                  ),
+                  _Stat(
+                    key: const Key('stat_sets'),
+                    label: t.tr('セット数', 'Sets'),
+                    value: '$weekSets',
+                  ),
+                  _Stat(
+                    key: const Key('stat_volume'),
+                    label: t.volume,
+                    value: formatVolume(weekVol, s.unit),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (routines.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text(
+            t.tr('ルーティンから開始', 'Start from routine'),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 76,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final r in routines)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: InkWell(
+                      key: Key('today_routine_${r.id}'),
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: c.hasActive
+                          ? () => openSession(context)
+                          : () => openSession(context, routine: r),
+                      child: Container(
+                        width: 170,
+                        padding: const EdgeInsets.all(12),
+                        decoration: AppTheme.cardDecoration(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              r.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              t.tr(
+                                '${r.items.length}種目',
+                                '${r.items.length} exercises',
+                              ),
+                              style: const TextStyle(
+                                color: AppTheme.textMedium,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        Text(
+          t.tr('最近のトレーニング', 'Recent workouts'),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        const SizedBox(height: 8),
+        if (sessions.isEmpty)
+          Container(
+            key: const Key('today_empty'),
+            decoration: AppTheme.cardDecoration(),
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: Text(
+                t.tr(
+                  'まだ記録がありません。最初のトレーニングを始めましょう。',
+                  'No workouts yet. Start your first one.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.textMedium),
+              ),
+            ),
+          )
+        else
+          for (final x in sessions.take(3))
+            SessionTile(session: x, defs: defs, unit: s.unit, ja: s.isJa),
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({super.key, required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        Text(
+          label,
+          style: const TextStyle(color: AppTheme.textMedium, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+}
+
+class _StartCard extends StatelessWidget {
+  const _StartCard({required this.c, required this.t});
+  final SessionController c;
+  final Strings t;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = c.hasActive;
+    return InkWell(
+      key: const Key('start_workout_card'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => openSession(context),
+      child: Container(
+        decoration: AppTheme.cardDecoration(),
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: active
+                    ? AppTheme.successGradient
+                    : AppTheme.primaryGradient,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                active ? Icons.play_arrow : Icons.add,
+                color: Colors.white,
+                size: 32,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    active ? t.resumeWorkout : t.startWorkout,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    active
+                        ? '${t.inProgress} · ${formatClock(c.elapsed())} · '
+                              '${c.session?.totalSets ?? 0} ${t.sets}'
+                        : t.noExercisesYet,
+                    style: const TextStyle(
+                      color: AppTheme.textMedium,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppTheme.primaryOrange),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One finished session as a list tile (shared by Today and History).
+class SessionTile extends StatelessWidget {
+  const SessionTile({
+    super.key,
+    required this.session,
+    required this.defs,
+    required this.unit,
+    required this.ja,
+  });
+
+  final WorkoutSession session;
+  final Map<String, ExerciseDef> defs;
+  final WeightUnit unit;
+  final bool ja;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(ja);
+    final names = session.exercises
+        .map((e) => defs[e.exerciseId]?.name(ja) ?? e.exerciseId)
+        .toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        key: Key('session_${session.id}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SessionDetailScreen(sessionId: session.id),
+          ),
+        ),
+        child: Container(
+          decoration: AppTheme.cardDecoration(),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      formatDate(session.startedAt, ja),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    t.minutesLabel(session.duration()),
+                    style: const TextStyle(color: AppTheme.textMedium),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                names.join(' / '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: AppTheme.textMedium),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${session.totalSets} ${t.sets} · '
+                '${formatVolume(session.totalVolumeKg, unit)}',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

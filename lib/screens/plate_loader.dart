@@ -53,7 +53,6 @@ class PlateLoader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final u = unit.label;
-    final bars = barOptions(unit);
     final plates = plateOptions(unit);
     final bar = kgToDisplay(effectiveBarKg(barKg, unit), unit);
     final w = (kgToDisplay(weightKg, unit) * 1000).round() / 1000;
@@ -95,21 +94,14 @@ class PlateLoader extends StatelessWidget {
                   ),
                 ),
               ),
-              for (final b in bars)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    key: Key('bar_${index}_${_fmt(b)}'),
-                    label: Text('${_fmt(b)} $u'),
-                    selected: (b - bar).abs() < 0.06,
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) {
-                      setDisplay(changeBar(w, bar, b, plates));
-                      onBarChanged(displayToKg(b, unit));
-                    },
-                  ),
+              Text(
+                key: Key('bar_${index}_${_fmt(bar)}'),
+                '${_fmt(bar)} $u',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 8),

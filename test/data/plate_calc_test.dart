@@ -42,9 +42,7 @@ void main() {
 
   test('effectiveBarKg', () {
     expect(effectiveBarKg(20, WeightUnit.kg), 20);
-    expect(effectiveBarKg(15, WeightUnit.kg), 15);
+    expect(effectiveBarKg(15, WeightUnit.kg), 20);
     expect(effectiveBarKg(20, WeightUnit.lb), closeTo(displayToKg(45, WeightUnit.lb), 1e-9));
-    expect(effectiveBarKg(displayToKg(35, WeightUnit.lb), WeightUnit.lb),
-        closeTo(displayToKg(35, WeightUnit.lb), 1e-9));
   });
 }

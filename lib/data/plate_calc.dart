@@ -2,7 +2,7 @@ import 'models/taxonomy.dart';
 
 /// Bar weights offered, in DISPLAY units of [unit].
 List<double> barOptions(WeightUnit unit) =>
-    unit == WeightUnit.kg ? const [20, 15, 10] : const [45, 35, 25];
+    unit == WeightUnit.kg ? const [20] : const [45];
 
 /// Plates offered (per side), in DISPLAY units of [unit], heaviest first.
 List<double> plateOptions(WeightUnit unit) => unit == WeightUnit.kg

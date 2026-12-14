@@ -117,6 +117,24 @@ class StrengthCalc {
     Iterable<WorkoutSession> sessions,
   ) => sessions.where((s) => !s.isInProgress);
 
+  /// Every finished session that has working sets of [exerciseId], oldest
+  /// first (for the history chart).
+  static List<LastPerformance> performances(
+    String exerciseId,
+    Iterable<WorkoutSession> sessions,
+  ) {
+    final out = <LastPerformance>[];
+    for (final s in _finished(sessions)) {
+      final sets = s.exercises
+          .where((e) => e.exerciseId == exerciseId)
+          .expand((e) => e.workingSets)
+          .toList();
+      if (sets.isNotEmpty) out.add(LastPerformance(s.startedAt, sets));
+    }
+    out.sort((a, b) => a.date.compareTo(b.date));
+    return out;
+  }
+
   /// Most recent finished session containing working sets of [exerciseId].
   static LastPerformance? lastPerformance(
     String exerciseId,

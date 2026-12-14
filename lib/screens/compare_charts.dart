@@ -7,7 +7,7 @@ import '../data/strength_calc.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 
-String _fmtNum(double v, int decimals) {
+String fmtNum(double v, int decimals) {
   final s = v.toStringAsFixed(decimals);
   if (decimals > 0 && s.contains('.')) {
     return s.replaceFirst(RegExp(r'\.?0+$'), '');
@@ -18,8 +18,8 @@ String _fmtNum(double v, int decimals) {
 /// A y axis with exactly 4 equal intervals and "nice" round tick values.
 /// Chart coordinates are 0..4, so two axes with different units can share one
 /// chart: each value is mapped with [pos].
-class _Axis {
-  _Axis._(this.lo, this.step);
+class ChartAxis {
+  ChartAxis._(this.lo, this.step);
 
   final double lo;
   final double step;
@@ -37,7 +37,7 @@ class _Axis {
     100.0,
   ];
 
-  factory _Axis.fit(
+  factory ChartAxis.fit(
     List<double> values, {
     required double minSpan,
     bool whole = false,
@@ -56,17 +56,17 @@ class _Axis {
       if (whole && st < 1) continue;
       var l = (lo / st).floorToDouble() * st;
       if (l < 0 && lo >= 0) l = 0; // never invent negative reps / weights
-      if (l + 4 * st >= hi) return _Axis._(l, st);
+      if (l + 4 * st >= hi) return ChartAxis._(l, st);
     }
     final l = (lo / 100).floorToDouble() * 100;
-    return _Axis._(l, 100);
+    return ChartAxis._(l, 100);
   }
 
   double pos(double v) => (v - lo) / step;
   double at(int i) => lo + i * step;
 }
 
-enum _Metric { weight, oneRm, reps }
+enum ChartMetric { weight, oneRm, reps }
 
 enum _Which { today, last, best }
 
@@ -74,7 +74,7 @@ enum _Which { today, last, best }
 /// set number (null = not recorded, skipped).
 class _Line {
   _Line(this.metric, this.which, this.values);
-  final _Metric metric;
+  final ChartMetric metric;
   final _Which which;
   final List<double?> values;
 }
@@ -112,30 +112,31 @@ class SetComparisonCharts extends StatefulWidget {
 }
 
 class _SetComparisonChartsState extends State<SetComparisonCharts> {
-  final Set<_Metric> _metrics = {..._Metric.values};
+  final Set<ChartMetric> _metrics = {...ChartMetric.values};
   final Set<_Which> _sessions = {..._Which.values};
 
   Strings get t => widget.t;
 
-  static Color _color(_Metric m) => switch (m) {
-    _Metric.weight => SetComparisonCharts.weightColor,
-    _Metric.reps => SetComparisonCharts.repsColor,
-    _Metric.oneRm => SetComparisonCharts.oneRmColor,
+  static Color _color(ChartMetric m) => switch (m) {
+    ChartMetric.weight => SetComparisonCharts.weightColor,
+    ChartMetric.reps => SetComparisonCharts.repsColor,
+    ChartMetric.oneRm => SetComparisonCharts.oneRmColor,
   };
 
-  String _metricShort(_Metric m) => switch (m) {
-    _Metric.weight => t.tr('重さ', 'Weight'),
-    _Metric.reps => t.tr('回数', 'Reps'),
-    _Metric.oneRm => '1RM',
+  String _metricShort(ChartMetric m) => switch (m) {
+    ChartMetric.weight => t.tr('重さ', 'Weight'),
+    ChartMetric.reps => t.tr('回数', 'Reps'),
+    ChartMetric.oneRm => '1RM',
   };
 
   String _d(DateTime d) => '${d.month}/${d.day}';
 
-  double? _val(_Metric m, SetEntry e) => switch (m) {
-    _Metric.weight => (kgToDisplay(e.weightKg, widget.unit) * 10).round() / 10,
-    _Metric.reps => e.reps.toDouble(),
+  double? _val(ChartMetric m, SetEntry e) => switch (m) {
+    ChartMetric.weight =>
+      (kgToDisplay(e.weightKg, widget.unit) * 10).round() / 10,
+    ChartMetric.reps => e.reps.toDouble(),
     // Epley estimate for this set (null when it is not meaningful).
-    _Metric.oneRm => () {
+    ChartMetric.oneRm => () {
       final v = epley1RM(e.weightKg, e.reps);
       return v <= 0 ? null : (kgToDisplay(v, widget.unit) * 10).round() / 10;
     }(),
@@ -170,29 +171,32 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
     final lines = <_Line>[
       for (final w in _Which.values.reversed) // today is painted last (on top)
         if (sets.containsKey(w) && _sessions.contains(w))
-          for (final m in _Metric.values)
+          for (final m in ChartMetric.values)
             if (_metrics.contains(m))
               _Line(m, w, [for (final e in sets[w]!) _val(m, e)]),
     ].where((l) => l.values.any((v) => v != null)).toList();
 
     final weightVals = [
       for (final l in lines)
-        if (l.metric != _Metric.reps)
+        if (l.metric != ChartMetric.reps)
           for (final v in l.values)
             if (v != null) v,
     ];
     final rightVals = [
       for (final l in lines)
-        if (l.metric == _Metric.reps)
+        if (l.metric == ChartMetric.reps)
           for (final v in l.values)
             if (v != null) v,
     ];
     final wAxis = weightVals.isEmpty
         ? null
-        : _Axis.fit(weightVals, minSpan: widget.unit == WeightUnit.kg ? 5 : 10);
+        : ChartAxis.fit(
+            weightVals,
+            minSpan: widget.unit == WeightUnit.kg ? 5 : 10,
+          );
     final rAxis = rightVals.isEmpty
         ? null
-        : _Axis.fit(rightVals, minSpan: 4, whole: true);
+        : ChartAxis.fit(rightVals, minSpan: 4, whole: true);
 
     final maxLen = lines.isEmpty
         ? 2
@@ -265,7 +269,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
                 reservedSize: 38,
                 interval: 1,
                 getTitlesWidget: (v, meta) => Text(
-                  _fmtNum(wAxis!.at(v.round()), 1),
+                  fmtNum(wAxis!.at(v.round()), 1),
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -280,7 +284,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
                 reservedSize: 30,
                 interval: 1,
                 getTitlesWidget: (v, meta) => Text(
-                  _fmtNum(rAxis!.at(v.round()), 1),
+                  fmtNum(rAxis!.at(v.round()), 1),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -322,7 +326,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
                     final v = l.values[s.x.round() - 1];
                     final txt = v == null
                         ? ''
-                        : _fmtNum(v, l.metric == _Metric.reps ? 0 : 1);
+                        : fmtNum(v, l.metric == ChartMetric.reps ? 0 : 1);
                     return LineTooltipItem(
                       '${_metricShort(l.metric)} ${whichLabel(l.which).split(' ').first}  $txt',
                       TextStyle(
@@ -343,7 +347,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
                     if (l.values[i] != null)
                       FlSpot(
                         (i + 1).toDouble(),
-                        l.metric == _Metric.reps
+                        l.metric == ChartMetric.reps
                             ? rAxis!.pos(l.values[i]!)
                             : wAxis!.pos(l.values[i]!),
                       ),
@@ -405,7 +409,7 @@ class _SetComparisonChartsState extends State<SetComparisonCharts> {
           spacing: 6,
           runSpacing: 0,
           children: [
-            for (final m in _Metric.values)
+            for (final m in ChartMetric.values)
               chip(
                 _metrics,
                 m,

@@ -282,19 +282,28 @@ class _PlateLoaderState extends State<PlateLoader> {
               ),
             ),
           ),
+          // All plates on ONE row (compact buttons), then bar-only and -/+.
+          Row(
+            children: [
+              for (var k = 0; k < plates.length; k++) ...[
+                if (k > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: _PlateButton(
+                    key: Key('plate_add_${index}_${_fmt(plates[k])}'),
+                    label: '+${_fmt(plates[k])}',
+                    color: _plateColor(plates[k], unit),
+                    onTap: () => add(plates[k]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              for (final p in plates)
-                ActionChip(
-                  key: Key('plate_add_${index}_${_fmt(p)}'),
-                  label: Text('+${_fmt(p)}'),
-                  visualDensity: VisualDensity.compact,
-                  side: BorderSide(color: _plateColor(p, unit), width: 2),
-                  onPressed: () => add(p),
-                ),
               ActionChip(
                 key: Key('plate_reset_$index'),
                 avatar: const Icon(Icons.refresh, size: 16),
@@ -306,6 +315,50 @@ class _PlateLoaderState extends State<PlateLoader> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Small outlined plate button; several fit on one row.
+class _PlateButton extends StatelessWidget {
+  const _PlateButton({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: color, width: 2),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          height: 34,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

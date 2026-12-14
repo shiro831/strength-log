@@ -33,21 +33,18 @@ class _RepsPickerState extends State<RepsPicker> {
   @override
   Widget build(BuildContext context) {
     final i = widget.index;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Label and buttons share ONE row; the buttons scroll sideways.
+    return Row(
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: SectionLabel(widget.t.reps),
+        SectionLabel(widget.t.reps),
+        const SizedBox(width: 8),
+        Expanded(
+          child: ChipScroller(
+            keyPrefix: 'rep_$i',
+            labels: [for (final n in repsOptions) '$n'],
+            selectedIndex: repsOptions.indexOf(widget.reps),
+            onSelected: (k) => widget.onChanged(repsOptions[k]),
           ),
-        ),
-        ChipScroller(
-          keyPrefix: 'rep_$i',
-          labels: [for (final n in repsOptions) '$n'],
-          selectedIndex: repsOptions.indexOf(widget.reps),
-          onSelected: (k) => widget.onChanged(repsOptions[k]),
         ),
       ],
     );

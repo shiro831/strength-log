@@ -13,6 +13,7 @@ import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import 'compare_charts.dart';
 import 'exercise_picker.dart';
+import 'history_chart.dart';
 import 'one_rm_badge.dart';
 import 'dumbbell_picker.dart';
 import 'plate_loader.dart';
@@ -556,6 +557,12 @@ class _ExercisePageState extends State<_ExercisePage> {
                   Icons.show_chart,
                   Key('sub_list_${widget.index}'),
                 ),
+                pill(
+                  2,
+                  t.tr('過去の記録', 'History'),
+                  Icons.timeline,
+                  Key('sub_history_${widget.index}'),
+                ),
               ],
             ),
           ),
@@ -579,6 +586,7 @@ class _ExercisePageState extends State<_ExercisePage> {
                 exercise: widget.exercise,
                 def: widget.def,
               ),
+              _HistoryTab(exercise: widget.exercise),
             ],
           ),
         ),
@@ -690,6 +698,37 @@ class _SetListTab extends StatelessWidget {
               last: last,
               best: best,
               unit: unit,
+              t: t,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Child tab 3: how this exercise developed over the past sessions.
+class _HistoryTab extends StatelessWidget {
+  const _HistoryTab({required this.exercise});
+
+  final SessionExercise exercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<SessionController>();
+    final db = context.watch<AppDatabase>();
+    final t = Strings(db.settings.isJa);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+      children: [
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: SetHistoryChart(
+              past: c.performances(exercise.exerciseId),
+              today: exercise.workingSets,
+              unit: db.settings.unit,
               t: t,
             ),
           ),
@@ -837,8 +876,12 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   : () {
                       final n = widget.exercise.workingSets.length + 1;
                       final tg = c.targetFor(widget.exercise.exerciseId);
-                      final of = tg == null ? '' : '/${tg.targetSets}';
-                      return t.tr('$n$ofセット目', 'Set $n$of');
+                      return tg == null
+                          ? t.tr('$nセット目', 'Set $n')
+                          : t.tr(
+                              '$nセット目(目標${tg.targetSets}セット)',
+                              'Set $n (target ${tg.targetSets} sets)',
+                            );
                     }(),
               target: _warmup ? null : _targetText(c, t, unit, isBw),
               weightText: isBw && _weightKg == 0

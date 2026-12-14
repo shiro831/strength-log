@@ -20,7 +20,8 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  DateTime? _day; // calendar filter
+  DateTime? _day; // calendar day filter (inside the shown month)
+  late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month, 1);
 
   static DateTime _d(DateTime x) => DateTime(x.year, x.month, x.day);
 
@@ -32,16 +33,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final all = db.finishedSessions();
     final defs = db.exerciseMap();
     final trained = {for (final x in all) _d(x.startedAt)};
+    final inMonth = all
+        .where(
+          (x) =>
+              x.startedAt.year == _month.year &&
+              x.startedAt.month == _month.month,
+        )
+        .toList();
     // A filter pointing at a day that no longer has workouts (deleted) is void.
     final day = (_day != null && trained.contains(_day)) ? _day : null;
     final sessions = day == null
-        ? all
-        : all.where((x) => _d(x.startedAt) == day).toList();
+        ? inMonth
+        : inMonth.where((x) => _d(x.startedAt) == day).toList();
 
     final children = <Widget>[
       HistoryCalendar(
         trainedDays: trained,
         t: t,
+        month: _month,
+        onMonthChanged: (m) => setState(() {
+          _month = m;
+          _day = null; // a day filter never leaks into another month
+        }),
         selected: day,
         onSelect: (d) => setState(() => _day = d),
       ),
@@ -66,38 +79,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
       );
     }
-    String? lastMonth;
+    children.add(const SizedBox(height: 12));
     for (final x in sessions) {
-      final label = s.isJa
-          ? '${x.startedAt.year}年${x.startedAt.month}月'
-          : '${x.startedAt.year}-${x.startedAt.month.toString().padLeft(2, '0')}';
-      if (label != lastMonth) {
-        lastMonth = label;
-        children.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppTheme.textMedium,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        );
-      }
       children.add(
         SessionTile(session: x, defs: defs, unit: s.unit, ja: s.isJa),
       );
     }
-    if (all.isEmpty) {
+    if (sessions.isEmpty) {
       children.add(
         Padding(
           key: const Key('history_empty'),
           padding: const EdgeInsets.symmetric(vertical: 40),
           child: Center(
             child: Text(
-              t.tr('まだ記録がありません', 'No workouts yet'),
+              all.isEmpty
+                  ? t.tr('まだ記録がありません', 'No workouts yet')
+                  : t.tr('この月の記録はありません', 'No workouts this month'),
               style: const TextStyle(color: AppTheme.textMedium),
             ),
           ),

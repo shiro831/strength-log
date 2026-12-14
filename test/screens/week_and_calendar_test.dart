@@ -49,17 +49,22 @@ void main() {
     tester,
   ) async {
     DateTime? picked;
+    var month = DateTime(2025, 12, 1);
     final days = {DateTime(2025, 12, 12), DateTime(2025, 11, 30)};
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: HistoryCalendar(
-              trainedDays: days,
-              t: const Strings(true),
-              selected: null,
-              onSelect: (d) => picked = d,
-              now: now,
+            child: StatefulBuilder(
+              builder: (context, setState) => HistoryCalendar(
+                trainedDays: days,
+                t: const Strings(true),
+                month: month,
+                onMonthChanged: (m) => setState(() => month = m),
+                selected: null,
+                onSelect: (d) => picked = d,
+                now: now,
+              ),
             ),
           ),
         ),

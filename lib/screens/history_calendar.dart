@@ -11,10 +11,17 @@ class HistoryCalendar extends StatefulWidget {
     super.key,
     required this.trainedDays,
     required this.t,
+    required this.month,
+    required this.onMonthChanged,
     required this.selected,
     required this.onSelect,
     this.now,
   });
+
+  /// First day of the month shown; the owner keeps it so that the list below
+  /// can follow the calendar.
+  final DateTime month;
+  final ValueChanged<DateTime> onMonthChanged;
 
   /// Dates (year, month, day only) that have a finished workout.
   final Set<DateTime> trainedDays;
@@ -28,18 +35,12 @@ class HistoryCalendar extends StatefulWidget {
 }
 
 class _HistoryCalendarState extends State<HistoryCalendar> {
-  late DateTime _month; // first day of the shown month
+  DateTime get _month => widget.month;
 
   DateTime get _today => widget.now ?? DateTime.now();
 
-  @override
-  void initState() {
-    super.initState();
-    _month = DateTime(_today.year, _today.month, 1);
-  }
-
   void _shift(int d) =>
-      setState(() => _month = DateTime(_month.year, _month.month + d, 1));
+      widget.onMonthChanged(DateTime(_month.year, _month.month + d, 1));
 
   @override
   Widget build(BuildContext context) {

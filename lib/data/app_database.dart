@@ -294,7 +294,9 @@ class AppDatabase extends ChangeNotifier {
   }) async {
     final Map<String, dynamic> root;
     try {
-      root = Map<String, dynamic>.from(jsonDecode(json) as Map);
+      // Tolerate a UTF-8 BOM / stray whitespace added by editors or sharing.
+      final cleaned = json.replaceFirst(RegExp(r'^[\uFEFF\s]+'), '');
+      root = Map<String, dynamic>.from(jsonDecode(cleaned) as Map);
     } catch (_) {
       throw BackupException('Not a valid backup file (invalid JSON).');
     }

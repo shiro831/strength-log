@@ -37,22 +37,40 @@ Future<void> downloadBytesFile(
   web.URL.revokeObjectURL(url);
 }
 
+/// Opens the system file picker and returns the file's text, or null when the
+/// user cancels. Throws when the file cannot be read.
+///
+/// iOS Safari needs the <input> to be attached to the page (a detached one can
+/// be garbage-collected before "change" fires) and is unreliable with an
+/// `accept` filter on .json files, so none is set.
 Future<String?> pickTextFile() {
   final c = Completer<String?>();
   final input = web.document.createElement('input') as web.HTMLInputElement
     ..type = 'file'
-    ..accept = '.json,application/json,text/plain';
+    ..style.display = 'none';
+  web.document.body!.append(input);
+
+  void finish(String? v, [Object? error]) {
+    if (c.isCompleted) return;
+    input.remove();
+    if (error != null) {
+      c.completeError(error);
+    } else {
+      c.complete(v);
+    }
+  }
+
   Future<void> readFile() async {
     final f = input.files?.item(0);
     if (f == null) {
-      if (!c.isCompleted) c.complete(null);
+      finish(null);
       return;
     }
     try {
       final text = (await f.text().toDart).toDart;
-      if (!c.isCompleted) c.complete(text);
-    } catch (_) {
-      if (!c.isCompleted) c.complete(null);
+      finish(text);
+    } catch (e) {
+      finish(null, e);
     }
   }
 
@@ -65,7 +83,7 @@ Future<String?> pickTextFile() {
   input.addEventListener(
     'cancel',
     ((web.Event _) {
-      if (!c.isCompleted) c.complete(null);
+      finish(null);
     }).toJS,
   );
   input.click();

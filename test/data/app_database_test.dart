@@ -194,6 +194,17 @@ void main() {
       },
     );
 
+    test('import tolerates a BOM and surrounding whitespace', () async {
+      await seed();
+      final json = db.exportBackup();
+      await db.clearAll();
+      final summary = await db.importBackup(
+        '\uFEFF\n  $json  \n',
+        replace: true,
+      );
+      expect(summary.sessions, 2);
+    });
+
     test('rejects bad files and writes NOTHING', () async {
       await seed();
       final before = db.allSessions().length;

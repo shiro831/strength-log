@@ -265,6 +265,7 @@ class SettingsScreen extends StatelessWidget {
                 Text(
                   t.tr(
                     'JSON: すべての記録のバックアップ(機種変更や万一のときに読み込めます)。\n'
+                        'ファイル読み込みがうまくいかないときは「コピー」→「貼り付けて読込」が使えます。\n'
                         'Excel: 閲覧・集計用です(読み込みはできません)。',
                     'JSON: full backup you can import later.\n'
                         'Excel: for viewing and analysis only (cannot be imported).',
@@ -289,6 +290,28 @@ class SettingsScreen extends StatelessWidget {
                         onPressed: () => _import(context, t),
                         icon: const Icon(Icons.download),
                         label: Text(t.tr('読み込み', 'Import')),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('copy_backup'),
+                        onPressed: () => _copyBackup(context, t),
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: Text(t.tr('コピー', 'Copy')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('import_paste'),
+                        onPressed: () => _importPaste(context, t),
+                        icon: const Icon(Icons.content_paste, size: 18),
+                        label: Text(t.tr('貼り付けて読込', 'Paste import')),
                       ),
                     ),
                   ],
@@ -416,17 +439,101 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _import(BuildContext context, Strings t) async {
+    final messenger = ScaffoldMessenger.of(context);
+    String? text;
+    try {
+      if (fileIoSupported) {
+        text = await pickTextFile();
+      } else {
+        text = (await Clipboard.getData('text/plain'))?.text;
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t.tr('ファイルを読み取れませんでした', 'Could not read the file')),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+      return;
+    }
+    if (text == null) return; // cancelled
+    if (text.trim().isEmpty) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t.tr('ファイルが空です', 'The file is empty')),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    await _importText(context, t, text);
+  }
+
+  /// Fallback for browsers where the file picker misbehaves (iOS Safari):
+  /// paste the backup text instead.
+  Future<void> _importPaste(BuildContext context, Strings t) async {
+    final c = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.tr('貼り付けて読み込み', 'Import from pasted text')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              t.tr(
+                'バックアップ(JSON)の中身を、そのまま貼り付けてください。',
+                'Paste the whole backup (JSON) text here.',
+              ),
+              style: const TextStyle(fontSize: 12, color: AppTheme.textMedium),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('paste_json'),
+              controller: c,
+              minLines: 4,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: '{"format":"strength-log-backup", ...}',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            key: const Key('paste_json_ok'),
+            onPressed: () => Navigator.pop(ctx, c.text),
+            child: Text(t.tr('次へ', 'Next')),
+          ),
+        ],
+      ),
+    );
+    if (text == null || text.trim().isEmpty) return;
+    if (!context.mounted) return;
+    await _importText(context, t, text);
+  }
+
+  Future<void> _copyBackup(BuildContext context, Strings t) async {
+    final db = context.read<AppDatabase>();
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: db.exportBackup()));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(t.tr('バックアップをコピーしました', 'Backup copied to the clipboard')),
+      ),
+    );
+  }
+
+  Future<void> _importText(BuildContext context, Strings t, String text) async {
     final db = context.read<AppDatabase>();
     final ctrl = context.read<SessionController>();
     final messenger = ScaffoldMessenger.of(context);
-    String? text;
-    if (fileIoSupported) {
-      text = await pickTextFile();
-    } else {
-      text = (await Clipboard.getData('text/plain'))?.text;
-    }
-    if (text == null || text.trim().isEmpty) return;
-    if (!context.mounted) return;
 
     final replace = await showDialog<bool>(
       context: context,

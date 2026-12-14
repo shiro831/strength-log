@@ -189,6 +189,10 @@ class SessionController extends ChangeNotifier {
   LastPerformance? lastPerformance(String exerciseId) =>
       StrengthCalc.lastPerformance(exerciseId, _history);
 
+  /// 1RM (best single) for [exerciseId], counting [today]'s logged sets too.
+  OneRepMax oneRepMax(String exerciseId, Iterable<SetEntry> today) =>
+      StrengthCalc.oneRepMax(exerciseId, _history, today);
+
   /// Session in which the lifter's best set of [exerciseId] happened.
   LastPerformance? bestPerformance(String exerciseId) =>
       StrengthCalc.bestPerformance(exerciseId, _history);

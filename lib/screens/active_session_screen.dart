@@ -12,6 +12,7 @@ import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import 'compare_charts.dart';
 import 'exercise_picker.dart';
+import 'one_rm_badge.dart';
 import 'dumbbell_picker.dart';
 import 'plate_loader.dart';
 import 'reps_picker.dart';
@@ -607,6 +608,7 @@ class _SetListTab extends StatelessWidget {
     final volume = working.fold<double>(0, (a, e) => a + e.volume);
     final last = c.lastPerformance(exercise.exerciseId);
     final best = c.bestPerformance(exercise.exerciseId);
+    final rm = c.oneRepMax(exercise.exerciseId, working);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
@@ -640,6 +642,13 @@ class _SetListTab extends StatelessWidget {
                         ),
                       ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                OneRepMaxBadge(
+                  key: Key('one_rm_today_$index'),
+                  rm: rm,
+                  unit: unit,
+                  t: t,
                 ),
                 const SizedBox(height: 6),
                 if (exercise.sets.isEmpty)
@@ -877,7 +886,19 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 if (v != null && v >= 1) setState(() => _reps = v.round());
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            OneRepMaxBadge(
+              key: Key('one_rm_log_${widget.index}'),
+              rm: c.oneRepMax(
+                widget.exercise.exerciseId,
+                widget.exercise.workingSets,
+              ),
+              unit: unit,
+              t: t,
+              pendingKg: _reps == 1 && !_warmup ? _weightKg : null,
+              compact: true,
+            ),
+            const SizedBox(height: 10),
             if (isDumbbell)
               DumbbellPicker(
                 index: widget.index,

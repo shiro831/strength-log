@@ -47,8 +47,58 @@ class LastPerformance {
   const LastPerformance(this.date, this.sets);
 }
 
+/// Heaviest weight lifted for exactly one rep ("1RM", actually performed), and
+/// an estimated 1RM as a fallback for lifters who never did a single.
+class OneRepMax {
+  const OneRepMax({this.actualKg, this.estimatedKg = 0, this.todayKg});
+
+  /// Best weight for a set of exactly 1 rep (history + today). Null = never.
+  final double? actualKg;
+
+  /// Best Epley estimate (history + today); 0 when there is no usable set.
+  final double estimatedKg;
+
+  /// Best single done in the session in progress, if any.
+  final double? todayKg;
+
+  bool get hasActual => actualKg != null;
+}
+
 class StrengthCalc {
   StrengthCalc._();
+
+  /// Heaviest working set of exactly one rep in [sets], or null.
+  static double? bestSingle(Iterable<SetEntry> sets) {
+    double? best;
+    for (final s in sets) {
+      if (s.isWarmup || s.reps != 1) continue;
+      if (best == null || s.weightKg > best) best = s.weightKg;
+    }
+    return best;
+  }
+
+  /// 1RM summary for [exerciseId]: finished history plus the working sets of
+  /// the session in progress ([today]).
+  static OneRepMax oneRepMax(
+    String exerciseId,
+    Iterable<WorkoutSession> history,
+    Iterable<SetEntry> today,
+  ) {
+    final base = prs(exerciseId, history);
+    final histSingle = base.bestWeightAtReps[1];
+    final todaySingle = bestSingle(today);
+    double? actual = histSingle;
+    if (todaySingle != null && (actual == null || todaySingle > actual)) {
+      actual = todaySingle;
+    }
+    var est = base.bestE1RM;
+    for (final s in today) {
+      if (s.isWarmup) continue;
+      final e = epley1RM(s.weightKg, s.reps);
+      if (e > est) est = e;
+    }
+    return OneRepMax(actualKg: actual, estimatedKg: est, todayKg: todaySingle);
+  }
 
   /// Only finished sessions feed stats. The in-progress session is excluded.
   static Iterable<WorkoutSession> _finished(

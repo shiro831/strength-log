@@ -312,4 +312,56 @@ void main() {
       expect(StrengthCalc.bestPerformance('pullup', sessions)!.date, d2);
     });
   });
+
+  group('oneRepMax', () {
+    final d1 = DateTime(2025, 1, 1);
+    final d2 = DateTime(2025, 1, 8);
+    final hist = [
+      session('a', d1, {
+        'squat': [
+          set(100, 1, d1),
+          set(90, 5, d1),
+          set(150, 1, d1, warmup: true),
+        ],
+      }),
+      session('b', d2, {
+        'squat': [set(110, 1, d2)],
+      }, finished: false),
+    ];
+
+    test('uses only finished history, 1-rep sets and no warm-ups', () {
+      final r = StrengthCalc.oneRepMax('squat', hist, const []);
+      expect(r.actualKg, 100);
+      expect(r.todayKg, isNull);
+      expect(r.hasActual, isTrue);
+    });
+
+    test("today's single raises it in real time", () {
+      final today = [set(105, 1, d2), set(80, 5, d2)];
+      final r = StrengthCalc.oneRepMax('squat', hist, today);
+      expect(r.actualKg, 105);
+      expect(r.todayKg, 105);
+    });
+
+    test('lighter single today does not lower the all-time best', () {
+      final r = StrengthCalc.oneRepMax('squat', hist, [set(95, 1, d2)]);
+      expect(r.actualKg, 100);
+      expect(r.todayKg, 95);
+    });
+
+    test('no single ever: actual is null, estimate is still given', () {
+      final r = StrengthCalc.oneRepMax(
+        'bench',
+        [
+          session('c', d1, {
+            'bench': [set(60, 10, d1)],
+          }),
+        ],
+        [set(62.5, 8, d2)],
+      );
+      expect(r.actualKg, isNull);
+      // history 60x10 -> 80.0 beats today's 62.5x8 -> 79.17
+      expect(r.estimatedKg, closeTo(80, 1e-9));
+    });
+  });
 }

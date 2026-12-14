@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../data/app_database.dart';
+import '../l10n/strings.dart';
+import '../session/session_controller.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
 import '../models/workout_record.dart';
 import '../models/user_profile.dart';
-import 'add_workout_screen.dart';
+import 'active_session_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -244,15 +248,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildQuickStartButton() {
+    final c = context.watch<SessionController>();
+    final t = Strings(context.watch<AppDatabase>().settings.isJa);
+    final active = c.hasActive;
     return InkWell(
+      key: const Key('start_workout_card'),
       onTap: () async {
-        final result = await Navigator.push(
+        if (!active) await c.start();
+        if (!mounted) return;
+        await Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const AddWorkoutScreen()),
+          MaterialPageRoute(builder: (_) => const ActiveSessionScreen()),
         );
-        if (result == true) {
-          _loadData();
-        }
+        if (mounted) _loadData();
       },
       child: Container(
         decoration: AppTheme.cardDecoration(),
@@ -262,28 +270,40 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: AppTheme.primaryGradient,
+                gradient: active
+                    ? AppTheme.successGradient
+                    : AppTheme.primaryGradient,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.add, color: Colors.white, size: 32),
+              child: Icon(
+                active ? Icons.play_arrow : Icons.add,
+                color: Colors.white,
+                size: 32,
+              ),
             ),
             const SizedBox(width: 16),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Start New Workout',
-                    style: TextStyle(
+                    active ? t.resumeWorkout : t.startWorkout,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textDark,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'Log your training session',
-                    style: TextStyle(fontSize: 14, color: AppTheme.textMedium),
+                    active
+                        ? '${t.inProgress} · ${formatClock(c.elapsed())} · '
+                              '${c.session!.totalSets} ${t.sets}'
+                        : t.noExercisesYet,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.textMedium,
+                    ),
                   ),
                 ],
               ),

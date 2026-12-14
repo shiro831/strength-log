@@ -3,7 +3,11 @@ import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
 import '../models/workout_record.dart';
-import 'add_workout_screen.dart';
+import 'package:provider/provider.dart';
+import '../l10n/strings.dart';
+import '../data/app_database.dart';
+import '../session/session_controller.dart';
+import 'active_session_screen.dart';
 
 class WorkoutsScreen extends StatefulWidget {
   const WorkoutsScreen({super.key});
@@ -129,22 +133,35 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
                 ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddWorkoutScreen()),
+      floatingActionButton: Builder(
+        builder: (context) {
+          final c = context.watch<SessionController>();
+          final t = Strings(context.watch<AppDatabase>().settings.isJa);
+          return FloatingActionButton.extended(
+            key: const Key('workouts_fab'),
+            onPressed: () async {
+              if (!c.hasActive) await c.start();
+              if (!context.mounted) return;
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ActiveSessionScreen()),
+              );
+              if (mounted) _loadWorkouts();
+            },
+            backgroundColor: AppTheme.primaryOrange,
+            icon: Icon(
+              c.hasActive ? Icons.play_arrow : Icons.add,
+              color: Colors.white,
+            ),
+            label: Text(
+              c.hasActive ? t.resumeWorkout : t.startWorkout,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           );
-          if (result == true) {
-            _loadWorkouts();
-          }
         },
-        backgroundColor: AppTheme.primaryOrange,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'Add Workout',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
       ),
     );
   }

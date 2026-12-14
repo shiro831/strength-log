@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
 import 'services/storage_service.dart';
 import 'screens/main_screen.dart';
 import 'data/app_database.dart';
 import 'data/legacy_migration.dart';
-
-/// New strength-log database (v2). Screens will move onto this in later steps.
-late final AppDatabase appDb;
+import 'session/session_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +16,7 @@ void main() async {
 
   // Open the v2 store and copy legacy strength data across once. The legacy
   // boxes are only read, never modified.
-  appDb = await AppDatabase.open();
+  final appDb = await AppDatabase.open();
   try {
     final result = await migrateLegacyIfNeeded(
       appDb,
@@ -44,19 +43,29 @@ void main() async {
     debugPrint('User initialized: ${user?.name}');
   }
 
-  runApp(const FitFlowApp());
+  runApp(FitFlowApp(db: appDb));
 }
 
 class FitFlowApp extends StatelessWidget {
-  const FitFlowApp({super.key});
+  const FitFlowApp({super.key, required this.db});
+
+  final AppDatabase db;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'FitFlow',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: const MainScreen(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppDatabase>.value(value: db),
+        ChangeNotifierProvider<SessionController>(
+          create: (_) => SessionController(db),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'FitFlow',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        home: const MainScreen(),
+      ),
     );
   }
 }

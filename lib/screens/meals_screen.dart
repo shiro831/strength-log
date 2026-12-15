@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_database.dart';
+import '../data/meal_advice.dart';
 import '../data/models/meal.dart';
 import '../l10n/format.dart';
 import '../l10n/strings.dart';
@@ -54,6 +55,15 @@ class _MealsScreenState extends State<MealsScreen> {
     final meals = db.mealsOn(_day);
     final total = MacroTotals.of(meals);
     final isToday = _day == _today;
+    final allWeights = db.allBodyWeights();
+    final dayAdvice = mealAdvice(
+      total: total,
+      goal: db.nutritionGoal,
+      bodyKg: allWeights.isEmpty ? null : allWeights.first.kg,
+      isToday: isToday,
+      hour: (widget.now ?? DateTime.now()).hour,
+      ja: t.ja,
+    );
     final estimator = EnergyEstimator(
       profile: db.settings.energyProfile,
       weights: db.allBodyWeights(),
@@ -127,6 +137,29 @@ class _MealsScreenState extends State<MealsScreen> {
             ),
           for (final m in meals)
             _MealTile(meal: m, t: t, onTap: () => _edit(m)),
+          if (dayAdvice.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Container(
+              decoration: AppTheme.cardDecoration(),
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isToday
+                        ? t.tr('今日の食事アドバイス', "Today's food advice")
+                        : t.tr('この日の振り返り', 'Review of the day'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  MealAdviceBox(items: dayAdvice),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           SectionLabel(t.tr('推移', 'Trends')),
           const SizedBox(height: 8),
@@ -367,6 +400,19 @@ class MealsHomeCard extends StatelessWidget {
       now: DateTime.now(),
     );
     final spend = estimator.on(today)?.total;
+    final goal = db.nutritionGoal;
+    final hasGoal = goal != null && goal.kcal > 0;
+    final ideal = hasGoal ? goal.energyShare : kReferenceShare;
+    final share = total.energyShare;
+    final weights = db.allBodyWeights();
+    final advice = mealAdvice(
+      total: total,
+      goal: goal,
+      bodyKg: weights.isEmpty ? null : weights.first.kg,
+      isToday: true,
+      hour: now.hour,
+      ja: t.ja,
+    );
     return InkWell(
       key: const Key('meals_home_card'),
       borderRadius: BorderRadius.circular(12),
@@ -450,18 +496,24 @@ class MealsHomeCard extends StatelessWidget {
                           t.tr('タンパク質', 'Protein'),
                           total.protein,
                           kProteinColor,
+                          gap: pfcGap(share.p, ideal.p, t),
+                          gapKey: 'home_gap_p',
                         ),
                         _HomeMacro(
                           'F',
                           t.tr('脂質', 'Fat'),
                           total.fat,
                           kFatColor,
+                          gap: pfcGap(share.f, ideal.f, t),
+                          gapKey: 'home_gap_f',
                         ),
                         _HomeMacro(
                           'C',
                           t.tr('炭水化物', 'Carbs'),
                           total.carbs,
                           kCarbColor,
+                          gap: pfcGap(share.c, ideal.c, t),
+                          gapKey: 'home_gap_c',
                         ),
                         if (spend != null) ...[
                           const SizedBox(height: 4),
@@ -485,6 +537,29 @@ class MealsHomeCard extends StatelessWidget {
                   ),
                 ],
               ),
+            if (meals.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                hasGoal
+                    ? t.tr(
+                        'ずれ = エネルギー比の、目標との差',
+                        'Gap = energy share vs your goal',
+                      )
+                    : t.tr(
+                        'ずれ = エネルギー比の、標準(P15/F25/C60)との差',
+                        'Gap = energy share vs typical P15/F25/C60',
+                      ),
+                key: const Key('home_gap_basis'),
+                style: const TextStyle(
+                  color: AppTheme.textMedium,
+                  fontSize: 10,
+                ),
+              ),
+              if (advice.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                MealAdviceBox(items: advice),
+              ],
+            ],
             const SizedBox(height: 14),
             Text(
               t.tr('この7日間のカロリー', 'Calories, last 7 days'),
@@ -510,11 +585,20 @@ class MealsHomeCard extends StatelessWidget {
 }
 
 class _HomeMacro extends StatelessWidget {
-  const _HomeMacro(this.letter, this.label, this.grams, this.color);
+  const _HomeMacro(
+    this.letter,
+    this.label,
+    this.grams,
+    this.color, {
+    this.gap,
+    this.gapKey,
+  });
   final String letter;
   final String label;
   final double grams;
   final Color color;
+  final ({String label, Color color, bool ok})? gap;
+  final String? gapKey;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -534,6 +618,20 @@ class _HomeMacro extends StatelessWidget {
           '${formatGrams(grams)}g',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
+        if (gap != null)
+          SizedBox(
+            width: 62,
+            child: Text(
+              gap!.label,
+              key: gapKey == null ? null : Key(gapKey!),
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: gap!.color,
+                fontWeight: FontWeight.w800,
+                fontSize: 11,
+              ),
+            ),
+          ),
       ],
     ),
   );

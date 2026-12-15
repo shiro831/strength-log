@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../data/energy.dart';
+import '../data/meal_advice.dart';
 import '../data/models/meal.dart';
 import '../data/models/plan.dart';
 import '../l10n/strings.dart';
@@ -276,6 +277,85 @@ const ({double p, double f, double c}) kReferenceShare = (
 /// Within this many percentage points counts as "on target".
 const double kOnTargetPts = 3;
 
+/// "ほぼ理想" / "+26 pt" for one macro (actual vs ideal share, both 0..1).
+({String label, Color color, bool ok}) pfcGap(
+  double actual,
+  double want,
+  Strings t,
+) {
+  final diff = (actual - want) * 100;
+  final ok = diff.abs() < kOnTargetPts;
+  final r = diff.round();
+  return (
+    label: ok ? t.tr('ほぼ理想', 'On target') : '${r > 0 ? '+' : ''}$r pt',
+    color: ok ? AppTheme.successGreen : AppTheme.warningAmber,
+    ok: ok,
+  );
+}
+
+/// Amber / green notes about what to eat next (see [mealAdvice]).
+class MealAdviceBox extends StatelessWidget {
+  const MealAdviceBox({super.key, required this.items});
+  final List<MealAdvice> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const Key('meal_advice'),
+      children: [
+        for (var i = 0; i < items.length; i++)
+          Container(
+            key: Key('advice_${items[i].kind.name}'),
+            width: double.infinity,
+            margin: EdgeInsets.only(top: i == 0 ? 0 : 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color:
+                  (items[i].warn
+                          ? AppTheme.warningAmber
+                          : (items[i].kind == AdviceKind.good
+                                ? AppTheme.successGreen
+                                : AppTheme.primary))
+                      .withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  items[i].warn
+                      ? Icons.restaurant_menu
+                      : (items[i].kind == AdviceKind.good
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline),
+                  size: 18,
+                  color: items[i].warn
+                      ? AppTheme.warningAmber
+                      : (items[i].kind == AdviceKind.good
+                            ? AppTheme.successGreen
+                            : AppTheme.primary),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    items[i].text,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textDark,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Actual vs ideal energy share for P / F / C: a bar with a tick at the ideal
 /// and the difference in percentage points.
 class _DeviationSection extends StatelessWidget {
@@ -293,13 +373,9 @@ class _DeviationSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget row(String k, String letter, double actual, double want, Color c) {
-      final diff = (actual - want) * 100;
-      final ok = diff.abs() < kOnTargetPts;
-      final rounded = diff.round();
-      final label = ok
-          ? t.tr('ほぼ理想', 'On target')
-          : '${rounded > 0 ? '+' : ''}$rounded pt';
-      final color = ok ? AppTheme.successGreen : AppTheme.warningAmber;
+      final gap = pfcGap(actual, want, t);
+      final label = gap.label;
+      final color = gap.color;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Column(

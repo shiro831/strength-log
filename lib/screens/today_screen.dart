@@ -57,6 +57,7 @@ class TodayScreen extends StatelessWidget {
     );
     final weekVol = thisWeek.fold<double>(0, (v, x) => v + x.totalVolumeKg);
     final weekBwReps = StrengthCalc.bodyweightReps(thisWeek, db.exerciseMap());
+    final stats = TrainingStats.from(sessions, DateTime.now());
     final routines = db.allRoutines();
     final defs = db.exerciseMap();
 
@@ -73,7 +74,7 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         StreakCard(
-          stats: TrainingStats.from(sessions, DateTime.now()),
+          stats: stats,
           t: t,
           muscles: dayMuscleGroups(sessions, defs),
         ),
@@ -88,6 +89,7 @@ class TodayScreen extends StatelessWidget {
           ),
           kind: db.settings.companion,
           t: t,
+          stats: stats,
         ),
         const SizedBox(height: 16),
         if (c.hasActive) ...[

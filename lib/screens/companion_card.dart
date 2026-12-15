@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../data/companion.dart';
+import '../data/training_stats.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import 'streak_message.dart';
 
 /// Home-screen growth companion: a cat or bull terrier that levels up with
 /// XP, gets buffer as the big three grow, and only looks tired (never loses
@@ -13,8 +15,11 @@ class CompanionCard extends StatelessWidget {
     required this.state,
     required this.kind,
     required this.t,
+    this.stats,
   });
 
+  /// Training pace / streak; its one-line message is shown under the pet.
+  final TrainingStats? stats;
   final CompanionState state;
 
   /// 'cat' or 'dog'.
@@ -94,117 +99,164 @@ class CompanionCard extends StatelessWidget {
       key: const Key('companion_card'),
       decoration: AppTheme.cardDecoration(),
       padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
         children: [
-          SizedBox(
-            width: 112,
-            height: 112,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppTheme.primarySoft,
-                    border: Border.all(
-                      color: AppTheme.primary.withValues(alpha: 0.25),
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Image.asset(
-                    assetFor(kind, s.stage, tired),
-                    key: Key(
-                      'companion_image_${kind}_${tired ? 'tired' : s.stage.name}',
-                    ),
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.medium,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 112,
+                height: 112,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text(
-                      'Lv.${s.level}',
-                      key: const Key('companion_level'),
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: accent,
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppTheme.primarySoft,
+                        border: Border.all(
+                          color: AppTheme.primary.withValues(alpha: 0.25),
+                          width: 1.5,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primarySoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        _stageName(),
-                        key: const Key('companion_stage'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.deepBlue,
+                    Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Image.asset(
+                        assetFor(kind, s.stage, tired),
+                        key: Key(
+                          'companion_image_${kind}_${tired ? 'tired' : s.stage.name}',
                         ),
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.medium,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    key: const Key('companion_xp_bar'),
-                    value: s.levelProgress.clamp(0.0, 1.0),
-                    minHeight: 8,
-                    backgroundColor: AppTheme.primarySoft,
-                    color: accent,
-                  ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Lv.${s.level}',
+                          key: const Key('companion_level'),
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primarySoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            _stageName(),
+                            key: const Key('companion_stage'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.deepBlue,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        key: const Key('companion_xp_bar'),
+                        value: s.levelProgress.clamp(0.0, 1.0),
+                        minHeight: 8,
+                        backgroundColor: AppTheme.primarySoft,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'XP ${s.xpIntoLevel} / ${s.xpForNext}',
+                      key: const Key('companion_xp'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textLight,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _message(),
+                      key: const Key('companion_message'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: tired
+                            ? AppTheme.warningAmber
+                            : AppTheme.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _stageHint(),
+                      key: const Key('companion_hint'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textMedium,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  'XP ${s.xpIntoLevel} / ${s.xpForNext}',
-                  key: const Key('companion_xp'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppTheme.textLight,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _message(),
-                  key: const Key('companion_message'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: tired ? AppTheme.warningAmber : AppTheme.textDark,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _stageHint(),
-                  key: const Key('companion_hint'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppTheme.textMedium,
-                  ),
-                ),
-              ],
+              ),
+            ],
+          ),
+          if (stats != null) ...[
+            const SizedBox(height: 12),
+            _PaceNote(stats: stats!, t: t),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The weekly-pace / streak message, shown as the pet's comment.
+class _PaceNote extends StatelessWidget {
+  const _PaceNote({required this.stats, required this.t});
+  final TrainingStats stats;
+  final Strings t;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = paceMessage(stats, t);
+    return Container(
+      key: const Key('streak_message'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: m.color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(m.icon, size: 20, color: m.color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              m.text,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textDark,
+              ),
             ),
           ),
         ],

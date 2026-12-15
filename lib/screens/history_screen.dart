@@ -184,7 +184,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.tr('履歴', 'History'))),
+      appBar: AppBar(title: Text(t.tr('カレンダー', 'Calendar'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [

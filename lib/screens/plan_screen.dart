@@ -322,7 +322,7 @@ class _TrainingPlanCard extends StatelessWidget {
             if (saved.length > 6)
               Text(
                 t.tr(
-                  'ほか${saved.length - 6}日 (履歴タブのカレンダーで確認)',
+                  'ほか${saved.length - 6}日 (カレンダータブで確認)',
                   '+${saved.length - 6} more (see the History calendar)',
                 ),
                 style: const TextStyle(

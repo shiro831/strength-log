@@ -77,9 +77,9 @@ class _MainScreenState extends State<MainScreen> {
           ),
           NavigationDestination(
             key: const Key('tab_history'),
-            icon: const Icon(Icons.history),
-            selectedIcon: const Icon(Icons.history),
-            label: t.tr('履歴', 'History'),
+            icon: const Icon(Icons.calendar_month_outlined),
+            selectedIcon: const Icon(Icons.calendar_month),
+            label: t.tr('カレンダー', 'Calendar'),
           ),
           NavigationDestination(
             key: const Key('tab_meals'),

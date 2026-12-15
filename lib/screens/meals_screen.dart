@@ -20,11 +20,13 @@ import 'tab_request.dart';
 
 /// Day view of the food log: totals for the day (P / F / C and kcal) and the
 /// meals eaten, with one-tap photo logging.
+Future<Uint8List?> _defaultPick(Rect? anchor) => pickImageJpeg(anchor: anchor);
+
 class MealsScreen extends StatefulWidget {
-  const MealsScreen({super.key, this.now, this.pickImage = pickImageJpeg});
+  const MealsScreen({super.key, this.now, this.pickImage = _defaultPick});
 
   /// Opens the phone's photo menu (take photo / library). Injectable for tests.
-  final Future<Uint8List?> Function() pickImage;
+  final Future<Uint8List?> Function(Rect? anchor) pickImage;
   final DateTime? now;
 
   @override
@@ -45,8 +47,12 @@ class _MealsScreenState extends State<MealsScreen> {
     MaterialPageRoute(builder: (_) => MealEditScreen(day: _day)),
   );
 
-  Future<void> _addByPhoto() =>
-      logMealByPhoto(context, day: _day, pick: widget.pickImage);
+  Future<void> _addByPhoto(BuildContext buttonContext) => logMealByPhoto(
+    context,
+    day: _day,
+    pick: widget.pickImage,
+    anchor: anchorOf(buttonContext),
+  );
 
   Future<void> _edit(Meal m) => Navigator.push(
     context,
@@ -192,7 +198,7 @@ class _MealsScreenState extends State<MealsScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          FloatingActionButton.small(
+          FloatingActionButton(
             key: const Key('meal_add_manual'),
             heroTag: 'meal_manual',
             tooltip: t.tr('数字を入力', 'Enter numbers'),
@@ -200,12 +206,14 @@ class _MealsScreenState extends State<MealsScreen> {
             child: const Icon(Icons.edit_outlined),
           ),
           const SizedBox(height: 10),
-          FloatingActionButton(
-            key: const Key('meal_add_photo'),
-            heroTag: 'meal_photo',
-            tooltip: t.tr('写真で記録', 'Log by photo'),
-            onPressed: _addByPhoto,
-            child: const Icon(Icons.photo_camera_outlined),
+          Builder(
+            builder: (btn) => FloatingActionButton(
+              key: const Key('meal_add_photo'),
+              heroTag: 'meal_photo',
+              tooltip: t.tr('写真で記録', 'Log by photo'),
+              onPressed: () => _addByPhoto(btn),
+              child: const Icon(Icons.photo_camera_outlined),
+            ),
           ),
         ],
       ),
@@ -218,14 +226,15 @@ class _MealsScreenState extends State<MealsScreen> {
 Future<void> logMealByPhoto(
   BuildContext context, {
   required DateTime day,
-  Future<Uint8List?> Function() pick = pickImageJpeg,
+  Future<Uint8List?> Function(Rect? anchor) pick = _defaultPick,
+  Rect? anchor,
 }) async {
   final t = Strings(context.read<AppDatabase>().settings.isJa);
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   Uint8List? bytes;
   try {
-    bytes = await pick();
+    bytes = await pick(anchor);
   } catch (e) {
     messenger.showSnackBar(
       SnackBar(
@@ -490,12 +499,18 @@ class MealsHomeCard extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 const SizedBox(width: 4),
-                IconButton.filled(
-                  key: const Key('home_meal_photo'),
-                  tooltip: t.tr('写真で記録', 'Log by photo'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => logMealByPhoto(context, day: today),
-                  icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                Builder(
+                  builder: (btn) => IconButton.filled(
+                    key: const Key('home_meal_photo'),
+                    tooltip: t.tr('写真で記録', 'Log by photo'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => logMealByPhoto(
+                      context,
+                      day: today,
+                      anchor: anchorOf(btn),
+                    ),
+                    icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                  ),
                 ),
                 const Icon(Icons.chevron_right, color: AppTheme.primary),
               ],

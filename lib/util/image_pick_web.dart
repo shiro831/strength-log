@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:web/web.dart' as web;
 
@@ -8,14 +9,33 @@ bool get imagePickSupported => true;
 
 /// Opens the photo picker (camera or library on a phone), downscales the
 /// picture so its longest side is at most [maxSide] px and returns it as JPEG
-/// bytes, or null when the user cancels. Big phone photos are never sent as is.
-Future<Uint8List?> pickImageJpeg({int maxSide = 1024}) {
+/// bytes, or null when the user cancels. [anchor] (logical px) is where the
+/// phone's photo menu should appear. Big phone photos are never sent as is.
+Future<Uint8List?> pickImageJpeg({int maxSide = 1024, Rect? anchor}) {
   final c = Completer<Uint8List?>();
   // Attached to the page: iOS Safari may drop a detached input before it fires.
   final input = web.document.createElement('input') as web.HTMLInputElement
     ..type = 'file'
     ..accept = 'image/*'
-    ..style.display = 'none';
+    ..style.position = 'fixed'
+    ..style.opacity = '0'
+    ..style.pointerEvents = 'none'
+    ..style.zIndex = '-1';
+  // iOS opens its photo menu next to the input, so park the (invisible) input
+  // exactly on the button that was tapped instead of the page corner.
+  if (anchor != null) {
+    input.style
+      ..left = '${anchor.left}px'
+      ..top = '${anchor.top}px'
+      ..width = '${anchor.width}px'
+      ..height = '${anchor.height}px';
+  } else {
+    input.style
+      ..left = '0'
+      ..top = '0'
+      ..width = '1px'
+      ..height = '1px';
+  }
   web.document.body!.append(input);
 
   void finish(Uint8List? v, [Object? error]) {

@@ -13,13 +13,13 @@ import '../util/image_pick.dart';
 import 'ai_key_dialog.dart';
 import 'pill_chip.dart';
 
-typedef ImagePicker = Future<Uint8List?> Function();
+typedef ImagePicker = Future<Uint8List?> Function(Rect? anchor);
 typedef AnalyzerBuilder = MealAnalysisService Function(AppDatabase db);
 
 MealAnalysisService _defaultAnalyzer(AppDatabase db) =>
     OpenAiMealAnalyzer(apiKey: db.openAiKey ?? '', model: db.openAiModel);
 
-Future<Uint8List?> _defaultPick() => pickImageJpeg();
+Future<Uint8List?> _defaultPick(Rect? anchor) => pickImageJpeg(anchor: anchor);
 
 /// Parses "12", "12.5", "12,5" and full-width digits; empty or junk is 0.
 double parseGrams(String s) {
@@ -109,10 +109,10 @@ class _MealEditScreenState extends State<MealEditScreen> {
   double get _fat => parseGrams(_f.text);
   double get _carbs => parseGrams(_c.text);
 
-  Future<void> _choosePhoto() async {
+  Future<void> _choosePhoto([Rect? anchor]) async {
     final t = Strings(context.read<AppDatabase>().settings.isJa);
     try {
-      final bytes = await widget.pickImage();
+      final bytes = await widget.pickImage(anchor);
       if (!mounted || bytes == null) return;
       setState(() {
         _photo = bytes;
@@ -458,7 +458,7 @@ class _MealEditScreenState extends State<MealEditScreen> {
           if (_photo != null) const SizedBox(height: 10),
           OutlinedButton.icon(
             key: const Key('meal_pick_photo'),
-            onPressed: _busy ? null : _choosePhoto,
+            onPressed: _busy ? null : () => _choosePhoto(anchorOf(context)),
             icon: const Icon(Icons.photo_camera_outlined),
             label: Text(
               _photo == null

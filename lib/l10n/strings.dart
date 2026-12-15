@@ -1,3 +1,4 @@
+import '../data/models/exercise_def.dart';
 import '../data/models/taxonomy.dart';
 
 /// Minimal bilingual strings for the strength-log screens.
@@ -78,6 +79,18 @@ class Strings {
 
   String muscle(Muscle m) => ja ? m.ja : m.en;
   String equip(Equipment e) => ja ? e.ja : e.en;
+
+  /// Subtitle under an exercise name. Bodyweight lifts read
+  /// "自重上半身 · 胸" instead of "胸 · 自重".
+  String exerciseMeta(ExerciseDef e) {
+    if (e.isBodyweight) {
+      final g = e.primary.groupFor(bodyweight: true);
+      if (g == MuscleGroup.bwUpper || g == MuscleGroup.bwLower) {
+        return '${g.label(ja)} · ${muscle(e.primary)}';
+      }
+    }
+    return '${muscle(e.primary)} · ${equip(e.equipment)}';
+  }
 
   String minutesLabel(Duration d) {
     final m = d.inMinutes;

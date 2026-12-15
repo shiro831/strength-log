@@ -34,16 +34,35 @@ enum Muscle {
     Muscle.calves => MuscleGroup.legs,
     Muscle.abs => MuscleGroup.core,
   };
+
+  /// Like [group], but bodyweight exercises are filed under the no-equipment
+  /// buckets (upper / lower body) so calendars and plans can tell them apart
+  /// from barbell/machine work. Abs stay "core".
+  MuscleGroup groupFor({required bool bodyweight}) {
+    final g = group;
+    if (!bodyweight) return g;
+    return switch (g) {
+      MuscleGroup.chest ||
+      MuscleGroup.back ||
+      MuscleGroup.shoulders ||
+      MuscleGroup.arms => MuscleGroup.bwUpper,
+      MuscleGroup.legs => MuscleGroup.bwLower,
+      _ => g,
+    };
+  }
 }
 
-/// Six coarse body parts with one- or two-character Japanese labels.
+/// Coarse body parts (short Japanese labels) plus two bodyweight buckets.
 enum MuscleGroup {
   chest('胸', 'Chest'),
   back('背中', 'Back'),
   shoulders('肩', 'Shoulder'),
   arms('腕', 'Arms'),
   legs('脚', 'Legs'),
-  core('腹', 'Abs');
+  core('腹', 'Abs'),
+  // Appended last: plans persist groups by name, and ordering ties use index.
+  bwUpper('自重上半身', 'BW Upper'),
+  bwLower('自重下半身', 'BW Lower');
 
   const MuscleGroup(this.ja, this.en);
   final String ja;

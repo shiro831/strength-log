@@ -89,8 +89,8 @@ Map<String, dynamic> buildCoachContext({
         final n = e.workingSets.length;
         sets += n;
         if (def != null && n > 0) {
-          groupSets[def.primary.group] =
-              (groupSets[def.primary.group] ?? 0) + n;
+          final g = def.primary.groupFor(bodyweight: def.isBodyweight);
+          groupSets[g] = (groupSets[g] ?? 0) + n;
         }
       }
     }

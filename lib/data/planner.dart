@@ -17,6 +17,8 @@ const _splitOrder = [
   MuscleGroup.back,
   MuscleGroup.legs,
   MuscleGroup.core,
+  MuscleGroup.bwUpper,
+  MuscleGroup.bwLower,
 ];
 
 int _dayNo(DateTime d) =>

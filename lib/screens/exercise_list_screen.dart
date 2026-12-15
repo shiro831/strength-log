@@ -200,10 +200,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
       key: Key('exrow_${e.id}'),
       leading: EquipmentIcon(e.equipment, size: 42),
       title: Text(e.name(ja)),
-      subtitle: Text(
-        '${t.muscle(e.primary)} · ${t.equip(e.equipment)}'
-        '${e.isCustom ? ' · ★' : ''}',
-      ),
+      subtitle: Text('${t.exerciseMeta(e)}${e.isCustom ? ' · ★' : ''}'),
       trailing: Text(
         formatClock(Duration(seconds: e.defaultRestSec)),
         style: const TextStyle(color: AppTheme.textLight, fontSize: 12),

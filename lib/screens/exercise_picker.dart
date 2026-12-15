@@ -139,8 +139,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                         leading: EquipmentIcon(e.equipment, size: 38),
                         title: Text(e.name(ja)),
                         subtitle: Text(
-                          '${t.muscle(e.primary)} · ${t.equip(e.equipment)}'
-                          '${e.isCustom ? ' · ★' : ''}',
+                          '${t.exerciseMeta(e)}${e.isCustom ? ' · ★' : ''}',
                         ),
                         onTap: () => Navigator.pop(context, e.id),
                       );

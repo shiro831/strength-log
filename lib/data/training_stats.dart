@@ -189,7 +189,8 @@ Map<DateTime, List<MuscleGroup>> dayMuscleGroups(
       final n = e.workingSets.isNotEmpty ? e.workingSets.length : e.sets.length;
       if (n == 0) continue;
       final m = perDay.putIfAbsent(day, () => {});
-      m[def.primary.group] = (m[def.primary.group] ?? 0) + n;
+      final g = def.primary.groupFor(bodyweight: def.isBodyweight);
+      m[g] = (m[g] ?? 0) + n;
     }
   }
   final out = <DateTime, List<MuscleGroup>>{};

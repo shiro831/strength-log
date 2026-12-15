@@ -866,7 +866,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 ),
                 if (def != null)
                   Text(
-                    '${t.muscle(def.primary)} · ${t.equip(def.equipment)}',
+                    t.exerciseMeta(def),
                     key: Key('ex_meta_${widget.index}'),
                     textAlign: TextAlign.right,
                     style: const TextStyle(

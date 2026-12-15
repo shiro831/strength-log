@@ -43,6 +43,18 @@ void main() {
     expect(r[day], contains(MuscleGroup.legs));
   });
 
+  test('bodyweight work is labelled 自重上半身 / 自重下半身', () {
+    final r = dayMuscleGroups([
+      _s(d, [_ex('push_up', 3, d), _ex('bodyweight_squat', 3, d)]),
+    ], kBuiltInById);
+    expect(r[day], [MuscleGroup.bwUpper, MuscleGroup.bwLower]);
+    expect(MuscleGroup.bwUpper.ja, '自重上半身');
+    expect(MuscleGroup.bwLower.ja, '自重下半身');
+    // Weighted lifts keep the normal labels; abs stay core.
+    expect(Muscle.chest.groupFor(bodyweight: false), MuscleGroup.chest);
+    expect(Muscle.abs.groupFor(bodyweight: true), MuscleGroup.core);
+  });
+
   test('unknown exercise and in-progress sessions are ignored', () {
     final r = dayMuscleGroups([
       _s(d, [_ex('nope', 3, d)]),

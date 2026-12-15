@@ -17,16 +17,16 @@ String _txt(WidgetTester t, String key) =>
     t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
-  testWidgets('no goal: compares with the reference split P15/F25/C60', (
+  testWidgets('no goal: compares with the reference split P20/F25/C55', (
     tester,
   ) async {
     // P 75g (300) + F 55.6g (500) + C 50g (200) = 1000 kcal -> 30/50/20
     await tester.pumpWidget(_wrap(const MacroTotals(75, 500 / 9, 50), null));
     expect(find.byKey(const Key('macro_deviation')), findsOneWidget);
-    expect(_txt(tester, 'dev_basis'), contains('P15'));
-    expect(_txt(tester, 'dev_p'), '+15 pt');
+    expect(_txt(tester, 'dev_basis'), contains('P20'));
+    expect(_txt(tester, 'dev_p'), '+10 pt');
     expect(_txt(tester, 'dev_f'), '+25 pt');
-    expect(_txt(tester, 'dev_c'), '-40 pt');
+    expect(_txt(tester, 'dev_c'), '-35 pt');
   });
 
   testWidgets('with a goal: the goal split is the ideal', (tester) async {

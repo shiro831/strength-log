@@ -546,8 +546,8 @@ class MealsHomeCard extends StatelessWidget {
                         'Gap = energy share vs your goal',
                       )
                     : t.tr(
-                        'ずれ = エネルギー比の、標準(P15/F25/C60)との差',
-                        'Gap = energy share vs typical P15/F25/C60',
+                        'ずれ = エネルギー比の、標準(P20/F25/C55)との差',
+                        'Gap = energy share vs standard P20/F25/C55',
                       ),
                 key: const Key('home_gap_basis'),
                 style: const TextStyle(

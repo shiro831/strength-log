@@ -266,12 +266,13 @@ class MacroDonutCard extends StatelessWidget {
   }
 }
 
-/// Typical healthy split of energy (about the middle of the Japanese dietary
-/// reference ranges: protein 13-20 %, fat 20-30 %, carbs 50-65 %).
+/// Standard energy split used when no goal is set. Muscle-building oriented:
+/// protein at the top of the Japanese dietary reference range (13-20 %),
+/// fat 20-30 %, carbs 50-65 %.
 const ({double p, double f, double c}) kReferenceShare = (
-  p: 0.15,
+  p: 0.20,
   f: 0.25,
-  c: 0.60,
+  c: 0.55,
 );
 
 /// Within this many percentage points counts as "on target".
@@ -466,8 +467,8 @@ class _DeviationSection extends StatelessWidget {
                   'Ideal = the P/F/C split of your goal (black tick)',
                 )
               : t.tr(
-                  '理想=標準的な目安 P15 / F25 / C60%(黒い線)。プランで目標を設定すると、それが基準になります',
-                  'Ideal = typical P15 / F25 / C60% (black tick). Set a goal in Plan to use yours',
+                  '理想=筋トレ向けの標準 P20 / F25 / C55%(黒い線)。プランで目標を設定すると、それが基準になります',
+                  'Ideal = muscle-building standard P20 / F25 / C55% (black tick). Set a goal in Plan to use yours',
                 ),
           key: const Key('dev_basis'),
           style: const TextStyle(color: AppTheme.textMedium, fontSize: 11),

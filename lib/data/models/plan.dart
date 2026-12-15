@@ -157,6 +157,13 @@ class NutritionGoal {
   double get kcal =>
       kcalOf(protein.toDouble(), fat.toDouble(), carbs.toDouble());
 
+  /// Share of energy each macro should provide (0..1).
+  ({double p, double f, double c}) get energyShare {
+    final total = kcal;
+    if (total <= 0) return (p: 0, f: 0, c: 0);
+    return (p: protein * 4 / total, f: fat * 9 / total, c: carbs * 4 / total);
+  }
+
   Map<String, dynamic> toJson() => {
     'mode': mode.id,
     'protein': protein,

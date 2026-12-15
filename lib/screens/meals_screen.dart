@@ -99,7 +99,7 @@ class _MealsScreenState extends State<MealsScreen> {
           const SizedBox(height: 12),
           QuickMealsCard(day: _day, isToday: isToday, now: widget.now),
           const SizedBox(height: 12),
-          MacroDonutCard(total: total, t: t),
+          MacroDonutCard(total: total, t: t, goal: db.nutritionGoal),
           const SizedBox(height: 12),
           EnergyBalanceCard(
             intakeKcal: total.kcal,

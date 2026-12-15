@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/energy.dart';
 import '../data/models/meal.dart';
+import '../data/models/plan.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 
@@ -143,9 +144,17 @@ class MacroDonutChart extends StatelessWidget {
 
 /// Donut of where the day's energy came from (protein / fat / carbs).
 class MacroDonutCard extends StatelessWidget {
-  const MacroDonutCard({super.key, required this.total, required this.t});
+  const MacroDonutCard({
+    super.key,
+    required this.total,
+    required this.t,
+    this.goal,
+  });
   final MacroTotals total;
   final Strings t;
+
+  /// The user's daily target. Without one, [kReferenceShare] is the yardstick.
+  final NutritionGoal? goal;
 
   @override
   Widget build(BuildContext context) {
@@ -197,38 +206,201 @@ class MacroDonutCard extends StatelessWidget {
       );
     }
 
+    final g = goal;
+    final hasGoal = g != null && g.kcal > 0;
+    final ideal = hasGoal ? g.energyShare : kReferenceShare;
     return _Card(
       key: const Key('macro_donut'),
       title: t.tr('PFCバランス(エネルギー比)', 'PFC balance (share of energy)'),
-      child: Row(
+      child: Column(
         children: [
-          MacroDonutChart(total: total),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              children: [
-                row(
-                  'p',
-                  'P',
-                  t.tr('タンパク質', 'Protein'),
-                  total.protein,
-                  share.p,
-                  kProteinColor,
+          Row(
+            children: [
+              MacroDonutChart(total: total),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  children: [
+                    row(
+                      'p',
+                      'P',
+                      t.tr('タンパク質', 'Protein'),
+                      total.protein,
+                      share.p,
+                      kProteinColor,
+                    ),
+                    row(
+                      'f',
+                      'F',
+                      t.tr('脂質', 'Fat'),
+                      total.fat,
+                      share.f,
+                      kFatColor,
+                    ),
+                    row(
+                      'c',
+                      'C',
+                      t.tr('炭水化物', 'Carbs'),
+                      total.carbs,
+                      share.c,
+                      kCarbColor,
+                    ),
+                  ],
                 ),
-                row('f', 'F', t.tr('脂質', 'Fat'), total.fat, share.f, kFatColor),
-                row(
-                  'c',
-                  'C',
-                  t.tr('炭水化物', 'Carbs'),
-                  total.carbs,
-                  share.c,
-                  kCarbColor,
+              ),
+            ],
+          ),
+          if (!empty) ...[
+            const Divider(height: 24),
+            _DeviationSection(
+              share: share,
+              ideal: ideal,
+              hasGoal: hasGoal,
+              t: t,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Typical healthy split of energy (about the middle of the Japanese dietary
+/// reference ranges: protein 13-20 %, fat 20-30 %, carbs 50-65 %).
+const ({double p, double f, double c}) kReferenceShare = (
+  p: 0.15,
+  f: 0.25,
+  c: 0.60,
+);
+
+/// Within this many percentage points counts as "on target".
+const double kOnTargetPts = 3;
+
+/// Actual vs ideal energy share for P / F / C: a bar with a tick at the ideal
+/// and the difference in percentage points.
+class _DeviationSection extends StatelessWidget {
+  const _DeviationSection({
+    required this.share,
+    required this.ideal,
+    required this.hasGoal,
+    required this.t,
+  });
+  final ({double p, double f, double c}) share;
+  final ({double p, double f, double c}) ideal;
+  final bool hasGoal;
+  final Strings t;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String k, String letter, double actual, double want, Color c) {
+      final diff = (actual - want) * 100;
+      final ok = diff.abs() < kOnTargetPts;
+      final rounded = diff.round();
+      final label = ok
+          ? t.tr('ほぼ理想', 'On target')
+          : '${rounded > 0 ? '+' : ''}$rounded pt';
+      final color = ok ? AppTheme.successGreen : AppTheme.warningAmber;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  letter,
+                  style: TextStyle(color: c, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  t.tr(
+                    '実際 ${(actual * 100).round()}% / 理想 ${(want * 100).round()}%',
+                    'Actual ${(actual * 100).round()}% / ideal ${(want * 100).round()}%',
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                const Spacer(),
+                Text(
+                  label,
+                  key: Key('dev_$k'),
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 4),
+            LayoutBuilder(
+              builder: (context, box) {
+                final w = box.maxWidth;
+                double x(double v) => (v.clamp(0.0, 1.0)) * w;
+                return SizedBox(
+                  height: 10,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: const ColoredBox(color: Color(0xFFF1F5F9)),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        top: 1,
+                        bottom: 1,
+                        width: x(actual),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: ColoredBox(color: c),
+                        ),
+                      ),
+                      Positioned(
+                        left: x(want) - 1,
+                        top: -2,
+                        bottom: -2,
+                        width: 2,
+                        child: const ColoredBox(color: AppTheme.textDark),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      key: const Key('macro_deviation'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.tr('理想とのずれ', 'Gap from the ideal'),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          hasGoal
+              ? t.tr(
+                  '理想=プランで設定した目標のPFC比(黒い線)',
+                  'Ideal = the P/F/C split of your goal (black tick)',
+                )
+              : t.tr(
+                  '理想=標準的な目安 P15 / F25 / C60%(黒い線)。プランで目標を設定すると、それが基準になります',
+                  'Ideal = typical P15 / F25 / C60% (black tick). Set a goal in Plan to use yours',
+                ),
+          key: const Key('dev_basis'),
+          style: const TextStyle(color: AppTheme.textMedium, fontSize: 11),
+        ),
+        const SizedBox(height: 6),
+        row('p', 'P', share.p, ideal.p, kProteinColor),
+        row('f', 'F', share.f, ideal.f, kFatColor),
+        row('c', 'C', share.c, ideal.c, kCarbColor),
+      ],
     );
   }
 }

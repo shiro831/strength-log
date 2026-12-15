@@ -56,6 +56,16 @@ void main() {
     expect(r.length, lessThanOrEqualTo(3));
   });
 
+  test('body weight x1.6 overrides the goal protein when weight is known', () {
+    // goal says 150 g, but 75 kg x 1.6 = 120 g -> 120 - 40 = 80 g short
+    final r = adv(const MacroTotals(40, 20, 80), kg: 75);
+    final p = r.firstWhere((a) => a.kind == AdviceKind.protein);
+    expect(p.text, contains('あと80g'));
+    // 125 g eaten: fine against 120 g even though the goal (150 g) is not met
+    final ok = adv(const MacroTotals(125, 60, 300), kg: 75);
+    expect(ok.any((a) => a.kind == AdviceKind.protein), isFalse);
+  });
+
   test('without a goal: protein target comes from body weight (1.6 g/kg)', () {
     final r = adv(const MacroTotals(40, 20, 80), g: null, kg: 75);
     final p = r.firstWhere((a) => a.kind == AdviceKind.protein);

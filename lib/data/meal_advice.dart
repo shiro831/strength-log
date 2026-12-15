@@ -14,8 +14,8 @@ class MealAdvice {
   const MealAdvice(this.kind, this.text, {this.warn = true});
 }
 
-/// Protein per kg of body weight used when the user has no goal yet
-/// (a common recommendation for people who lift).
+/// Protein target per kg of body weight (a common recommendation for people
+/// who lift). Used whenever a body weight is logged.
 const double kProteinPerKg = 1.6;
 
 /// Compares what was eaten with the goal and says what is missing or too much.
@@ -36,9 +36,11 @@ List<MealAdvice> mealAdvice({
   final late = !isToday || hour >= 17;
   final g = (goal != null && goal.kcal > 0) ? goal : null;
 
-  final double? proteinTarget = g != null && g.protein > 0
-      ? g.protein.toDouble()
-      : (bodyKg != null && bodyKg > 0 ? (bodyKg * kProteinPerKg) : null);
+  // Body weight x 1.6 g wins; the goal's protein is the fallback when no
+  // weight has been logged.
+  final double? proteinTarget = bodyKg != null && bodyKg > 0
+      ? bodyKg * kProteinPerKg
+      : (g != null && g.protein > 0 ? g.protein.toDouble() : null);
 
   final out = <MealAdvice>[];
 

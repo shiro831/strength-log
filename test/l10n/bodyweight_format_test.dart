@@ -20,7 +20,11 @@ void main() {
 
   test('set line uses BW format only for bodyweight lifts', () {
     expect(formatSetLine(15, 8, WeightUnit.kg, bodyweight: true), 'BW+15 × 8');
-    expect(formatSetLine(0, 10, WeightUnit.kg, bodyweight: true), 'BW × 10');
+    expect(formatSetLine(0, 10, WeightUnit.kg, bodyweight: true), '10回');
+    expect(
+      formatSetLine(0, 10, WeightUnit.kg, bodyweight: true, ja: false),
+      '10 reps',
+    );
     expect(formatSetLine(60, 5, WeightUnit.kg), '60 kg × 5');
   });
 }

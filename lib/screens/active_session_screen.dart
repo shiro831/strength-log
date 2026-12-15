@@ -644,8 +644,20 @@ class _SetListTab extends StatelessWidget {
                     ),
                     if (working.isNotEmpty)
                       Text(
-                        '${working.length} ${t.sets} · '
-                        '${formatWeight(volume, unit)} ${unit.label}',
+                        (def?.isBodyweight ?? false) && volume == 0
+                            ? formatSetsSummary(
+                                sets: working.length,
+                                reps: working.fold<int>(
+                                  0,
+                                  (a, e) => a + e.reps,
+                                ),
+                                volumeKg: 0,
+                                unit: unit,
+                                ja: t.ja,
+                                allBodyweight: true,
+                              )
+                            : '${working.length} ${t.sets} · '
+                                  '${formatWeight(volume, unit)} ${unit.label}',
                         key: Key('list_summary_$index'),
                         style: const TextStyle(
                           fontSize: 12,
@@ -655,13 +667,25 @@ class _SetListTab extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                OneRepMaxBadge(
-                  key: Key('one_rm_today_$index'),
-                  rm: rm,
-                  unit: unit,
-                  t: t,
-                  bodyweight: def?.isBodyweight ?? false,
-                ),
+                if ((def?.isBodyweight ?? false) &&
+                    !working.any((w) => w.weightKg != 0))
+                  BestRepsBadge(
+                    key: Key('best_reps_today_$index'),
+                    t: t,
+                    today: working.fold<int>(
+                      0,
+                      (m, w) => w.reps > m ? w.reps : m,
+                    ),
+                    best: c.bestBodyweightReps(exercise.exerciseId),
+                  )
+                else
+                  OneRepMaxBadge(
+                    key: Key('one_rm_today_$index'),
+                    rm: rm,
+                    unit: unit,
+                    t: t,
+                    bodyweight: def?.isBodyweight ?? false,
+                  ),
                 const SizedBox(height: 6),
                 if (exercise.sets.isEmpty)
                   Padding(
@@ -697,6 +721,10 @@ class _SetListTab extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: SetComparisonCharts(
+              repsOnly:
+                  (def?.isBodyweight ?? false) &&
+                  !working.any((w) => w.weightKg != 0) &&
+                  !(last?.sets.any((w) => w.weightKg != 0) ?? false),
               today: working,
               last: last,
               best: best,
@@ -891,6 +919,8 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   ? formatBodyweight(_weightKg, unit)
                   : formatWeight(_weightKg, unit),
               unitLabel: isBw ? '' : unit.label,
+              repsFirst: isBw && _weightKg == 0,
+              compare: _warmup ? null : _compareText(c, t),
               reps: _reps,
               repsLabel: t.tr('レップ', 'reps'),
               leading: isDumbbell
@@ -931,6 +961,24 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 );
                 final pending = _warmup ? 0.0 : epley1RM(_weightKg, _reps);
                 final live = pending > logged ? pending : logged;
+                final plainBw =
+                    isBw &&
+                    _weightKg == 0 &&
+                    !widget.exercise.workingSets.any((w) => w.weightKg != 0);
+                if (plainBw) {
+                  var todayBest = 0;
+                  for (final w in widget.exercise.workingSets) {
+                    if (w.reps > todayBest) todayBest = w.reps;
+                  }
+                  if (!_warmup && _reps > todayBest) todayBest = _reps;
+                  return BestRepsBadge(
+                    key: Key('best_reps_log_${widget.index}'),
+                    t: t,
+                    today: todayBest,
+                    best: c.bestBodyweightReps(widget.exercise.exerciseId),
+                    compact: true,
+                  );
+                }
                 return OneRepMaxBadge(
                   key: Key('one_rm_log_${widget.index}'),
                   rm: OneRepMax(estimatedKg: live),
@@ -1039,6 +1087,15 @@ class _ExerciseCardState extends State<_ExerciseCard> {
 
   /// "目標 67.5 kg × 8-12 回": weight from the same set number last time,
   /// reps from the routine target (or last time). Null when nothing is known.
+  /// Reps of the matching set last time vs the set being entered now.
+  String? _compareText(SessionController c, Strings t) {
+    final last = c.lastPerformance(widget.exercise.exerciseId);
+    if (last == null || last.sets.isEmpty) return null;
+    final n = widget.exercise.workingSets.length;
+    final ref = last.sets[n.clamp(0, last.sets.length - 1)];
+    return formatRepsDelta(lastReps: ref.reps, nowReps: _reps, ja: t.ja);
+  }
+
   String? _targetText(
     SessionController c,
     Strings t,
@@ -1155,7 +1212,7 @@ class _LoggedSetRow extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '${formatSetLine(set.weightKg, set.reps, unit, bodyweight: bodyweight)}'
+                '${formatSetLine(set.weightKg, set.reps, unit, bodyweight: bodyweight, ja: t.ja)}'
                 '${set.rpe != null ? '   @${set.rpe}' : ''}',
                 key: Key('set_${exerciseIndex}_$setIndex'),
                 style: const TextStyle(fontSize: 16),
@@ -1456,8 +1513,16 @@ class _SetBanner extends StatelessWidget {
     required this.onTapWeight,
     required this.onTapReps,
     this.leading,
+    this.repsFirst = false,
+    this.compare,
   });
 
+  /// Plain bodyweight: show the reps as the big number and the load as a
+  /// small caption (never a big "0").
+  final bool repsFirst;
+
+  /// "Last 18 -> now 20 (+2)" line under the numbers.
+  final String? compare;
   final int index;
   final String title;
   final String? target;
@@ -1527,60 +1592,132 @@ class _SetBanner extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Row(
-            children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 10)],
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      InkWell(
-                        key: Key('w_${index}_value'),
-                        onTap: onTapWeight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(weightText, style: big()),
-                            if (unitLabel.isNotEmpty) ...[
-                              const SizedBox(width: 4),
-                              Text(unitLabel, style: small()),
-                            ],
-                          ],
-                        ),
+          if (repsFirst)
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          InkWell(
+                            key: Key('r_${index}_value'),
+                            onTap: onTapReps,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(
+                                  '$reps',
+                                  style: big().copyWith(fontSize: 44),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(repsLabel, style: small()),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          InkWell(
+                            key: Key('w_${index}_value'),
+                            onTap: onTapWeight,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0x33FFFFFF),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                weightText,
+                                style: small().copyWith(color: white),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        '×',
-                        style: big().copyWith(fontWeight: FontWeight.w400),
-                      ),
-                      const SizedBox(width: 12),
-                      InkWell(
-                        key: Key('r_${index}_value'),
-                        onTap: onTapReps,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text('$reps', style: big()),
-                            const SizedBox(width: 4),
-                            Text(repsLabel, style: small()),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 10)],
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        InkWell(
+                          key: Key('w_${index}_value'),
+                          onTap: onTapWeight,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(weightText, style: big()),
+                              if (unitLabel.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                Text(unitLabel, style: small()),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '×',
+                          style: big().copyWith(fontWeight: FontWeight.w400),
+                        ),
+                        const SizedBox(width: 12),
+                        InkWell(
+                          key: Key('r_${index}_value'),
+                          onTap: onTapReps,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text('$reps', style: big()),
+                              const SizedBox(width: 4),
+                              Text(repsLabel, style: small()),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          if (compare != null) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                compare!,
+                key: Key('set_compare_$index'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xE6FFFFFF),
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );

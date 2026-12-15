@@ -159,3 +159,104 @@ class OneRepMaxBadge extends StatelessWidget {
     );
   }
 }
+
+/// Replacement for [OneRepMaxBadge] on plain-bodyweight lifts (no added
+/// load): a 1RM is meaningless there, so the best single-set rep count is the
+/// number to chase. [today] = best set of this session so far (incl. the set
+/// being entered), [best] = best of all earlier sessions.
+class BestRepsBadge extends StatelessWidget {
+  const BestRepsBadge({
+    super.key,
+    required this.t,
+    required this.today,
+    required this.best,
+    this.compact = false,
+  });
+
+  final Strings t;
+  final int today;
+  final int? best;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = best ?? 0;
+    final beats = best != null && today > b;
+    final shown = today > b ? today : b;
+    final note = best == null
+        ? (today > 0
+              ? t.tr('初めての記録です', 'First record')
+              : t.tr('まだ記録がありません', 'No record yet'))
+        : beats
+        ? t.tr('自己ベスト更新中 (前回までの最高 $b回)', 'New best (previous $b)')
+        : today > 0
+        ? t.tr(
+            '今日の最高 $today回 · あと${b - today + 1}回で更新',
+            'Today $today · ${b - today + 1} more to beat it',
+          )
+        : t.tr('これを超えよう', 'Beat this');
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 8 : 10),
+      decoration: BoxDecoration(
+        color: AppTheme.primarySoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.emoji_events_outlined,
+            size: 20,
+            color: AppTheme.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.tr('1セットの最高回数', 'Best reps in one set'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textMedium,
+                  ),
+                ),
+                Text(
+                  note,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (beats)
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppTheme.warningAmber,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                t.tr('更新!', 'New!'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          Text(
+            shown > 0 ? t.tr('$shown回', '$shown reps') : '-',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.deepBlue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -95,7 +95,12 @@ class SetComparisonCharts extends StatefulWidget {
     required this.best,
     required this.unit,
     required this.t,
+    this.repsOnly = false,
   });
+
+  /// Plain bodyweight work: weight and 1RM would sit at 0, so only the reps
+  /// line is shown at first (the chips can still switch the others on).
+  final bool repsOnly;
 
   final List<SetEntry> today; // working sets of the session in progress
   final LastPerformance? last;
@@ -112,7 +117,9 @@ class SetComparisonCharts extends StatefulWidget {
 }
 
 class _SetComparisonChartsState extends State<SetComparisonCharts> {
-  final Set<ChartMetric> _metrics = {...ChartMetric.values};
+  late final Set<ChartMetric> _metrics = widget.repsOnly
+      ? {ChartMetric.reps}
+      : {...ChartMetric.values};
   final Set<_Which> _sessions = {..._Which.values};
 
   Strings get t => widget.t;

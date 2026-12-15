@@ -410,11 +410,21 @@ class SessionDetailScreen extends StatelessWidget {
                   '${s.totalSets}',
                   const Key('d_sets'),
                 ),
-                stat(
-                  t.volume,
-                  formatVolume(s.totalVolumeKg, unit),
-                  const Key('d_vol'),
-                ),
+                () {
+                  final b = StrengthCalc.bodyweightSummary(s, defs);
+                  if (b.allBodyweight && s.totalVolumeKg == 0) {
+                    return stat(
+                      t.tr('合計回数', 'Total reps'),
+                      '${b.reps}',
+                      const Key('d_vol'),
+                    );
+                  }
+                  return stat(
+                    t.volume,
+                    formatVolume(s.totalVolumeKg, unit),
+                    const Key('d_vol'),
+                  );
+                }(),
                 stat(
                   t.tr('平均レスト', 'Avg rest'),
                   avgRest == null ? '-' : formatSeconds(avgRest),
@@ -525,6 +535,7 @@ class _ExerciseBlock extends StatelessWidget {
                                     set.reps,
                                     unit,
                                     bodyweight: bodyweight,
+                                    ja: t.ja,
                                   ) +
                                   (set.rpe == null
                                       ? ''

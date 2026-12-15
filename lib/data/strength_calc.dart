@@ -294,6 +294,64 @@ class StrengthCalc {
     return out;
   }
 
+  /// Most reps in one working set with NO added load for [exerciseId] across
+  /// finished sessions (null when never done).
+  static int? bestBodyweightReps(
+    String exerciseId,
+    Iterable<WorkoutSession> sessions, {
+    String? excludeSessionId,
+  }) {
+    int? best;
+    for (final s in _finished(sessions)) {
+      if (s.id == excludeSessionId) continue;
+      for (final e in s.exercises) {
+        if (e.exerciseId != exerciseId) continue;
+        for (final w in e.workingSets) {
+          if (w.weightKg == 0 && (best == null || w.reps > best)) best = w.reps;
+        }
+      }
+    }
+    return best;
+  }
+
+  /// Reps done in working sets of bodyweight exercises with NO added load
+  /// (they add nothing to volume, so they are counted separately).
+  static int bodyweightReps(
+    Iterable<WorkoutSession> sessions,
+    Map<String, ExerciseDef> defs,
+  ) {
+    var n = 0;
+    for (final s in sessions) {
+      for (final e in s.exercises) {
+        if (!(defs[e.exerciseId]?.isBodyweight ?? false)) continue;
+        for (final w in e.workingSets) {
+          if (w.weightKg == 0) n += w.reps;
+        }
+      }
+    }
+    return n;
+  }
+
+  /// Working sets and reps of one session split into "added load" volume and
+  /// plain-bodyweight reps. [allBodyweight] is true when every working set
+  /// belongs to a bodyweight exercise without added load.
+  static ({int sets, int reps, bool allBodyweight}) bodyweightSummary(
+    WorkoutSession session,
+    Map<String, ExerciseDef> defs,
+  ) {
+    var sets = 0, reps = 0;
+    var all = true;
+    for (final e in session.exercises) {
+      final bw = defs[e.exerciseId]?.isBodyweight ?? false;
+      for (final w in e.workingSets) {
+        sets++;
+        reps += w.reps;
+        if (!bw || w.weightKg != 0) all = false;
+      }
+    }
+    return (sets: sets, reps: reps, allBodyweight: all && sets > 0);
+  }
+
   /// Total volume (kg) per week start, oldest first.
   static List<({DateTime weekStart, double volumeKg})> weeklyVolume(
     Iterable<WorkoutSession> sessions,

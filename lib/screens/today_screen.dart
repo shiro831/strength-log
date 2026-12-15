@@ -56,6 +56,7 @@ class TodayScreen extends StatelessWidget {
           n + x.exercises.fold<int>(0, (m, e) => m + e.workingSets.length),
     );
     final weekVol = thisWeek.fold<double>(0, (v, x) => v + x.totalVolumeKg);
+    final weekBwReps = StrengthCalc.bodyweightReps(thisWeek, db.exerciseMap());
     final routines = db.allRoutines();
     final defs = db.exerciseMap();
 
@@ -124,6 +125,12 @@ class TodayScreen extends StatelessWidget {
                     label: t.volume,
                     value: formatVolume(weekVol, s.unit),
                   ),
+                  if (weekBwReps > 0)
+                    _Stat(
+                      key: const Key('stat_bw_reps'),
+                      label: t.tr('自重の回数', 'BW reps'),
+                      value: '$weekBwReps',
+                    ),
                 ],
               ),
             ],
@@ -370,8 +377,24 @@ class SessionTile extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '${session.totalSets} ${t.sets} · '
-                '${formatVolume(session.totalVolumeKg, unit)}',
+                () {
+                  final b = StrengthCalc.bodyweightSummary(session, defs);
+                  if (b.allBodyweight && session.totalVolumeKg == 0) {
+                    return formatSetsSummary(
+                      sets: b.sets,
+                      reps: b.reps,
+                      volumeKg: 0,
+                      unit: unit,
+                      ja: ja,
+                      allBodyweight: true,
+                    );
+                  }
+                  final bwReps = StrengthCalc.bodyweightReps([session], defs);
+                  return '${session.totalSets} ${t.sets} · '
+                      '${formatVolume(session.totalVolumeKg, unit)}'
+                      '${bwReps > 0 ? ' · ${t.tr('自重 $bwReps回', 'BW $bwReps reps')}' : ''}';
+                }(),
+                key: Key('session_summary_${session.id}'),
                 style: const TextStyle(fontSize: 13),
               ),
             ],

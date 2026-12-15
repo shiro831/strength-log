@@ -10,7 +10,7 @@ void main() {
   final now = DateTime(2025, 12, 17, 12);
   final stats = TrainingStats.from([], now);
 
-  testWidgets('pace message is on the companion, not on the streak card', (
+  testWidgets('pace message sits on the streak card, not the companion', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -24,7 +24,6 @@ void main() {
                   state: CompanionState.from([], [], now),
                   kind: 'dog',
                   t: Strings(true),
-                  stats: stats,
                 ),
               ],
             ),
@@ -35,15 +34,8 @@ void main() {
     final msg = find.byKey(const Key('streak_message'));
     expect(msg, findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byKey(const Key('companion_card')),
-        matching: msg,
-      ),
-      findsOneWidget,
-    );
-    expect(
       find.descendant(of: find.byKey(const Key('streak_card')), matching: msg),
-      findsNothing,
+      findsOneWidget,
     );
   });
 }

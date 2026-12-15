@@ -315,7 +315,10 @@ void main() {
     );
     await tester.pump();
     expect(find.byKey(const Key('home_macros')), findsOneWidget);
-    expect(find.byKey(const Key('home_chart')), findsOneWidget);
+    expect(
+      find.byKey(const Key('home_chart')),
+      findsNothing,
+    ); // removed from home
     expect(find.textContaining('410'), findsWidgets);
   });
 }

@@ -89,7 +89,6 @@ class TodayScreen extends StatelessWidget {
           ),
           kind: db.settings.companion,
           t: t,
-          stats: stats,
         ),
         const SizedBox(height: 16),
         if (c.hasActive) ...[

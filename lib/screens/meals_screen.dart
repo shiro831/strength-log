@@ -560,23 +560,6 @@ class MealsHomeCard extends StatelessWidget {
                 MealAdviceBox(items: advice),
               ],
             ],
-            const SizedBox(height: 14),
-            Text(
-              t.tr('この7日間のカロリー', 'Calories, last 7 days'),
-              style: const TextStyle(
-                color: AppTheme.textMedium,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            MiniKcalChart(
-              key: const Key('home_chart'),
-              end: today,
-              byDay: macrosByDay(db.allMeals()),
-              estimator: estimator,
-              t: t,
-            ),
           ],
         ),
       ),

@@ -7,8 +7,7 @@ import '../theme/app_theme.dart';
 import 'muscle_label.dart';
 import 'streak_message.dart';
 
-/// Top-of-home card: weekly streak, pace and this/last month. (The pace
-/// message lives with the companion, see streak_message.dart.)
+/// Top-of-home card: weekly streak, pace, this/last month and a short message.
 class StreakCard extends StatelessWidget {
   const StreakCard({
     super.key,
@@ -31,6 +30,7 @@ class StreakCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = stats;
+    final m = paceMessage(stats, t);
     final diff = s.thisMonth - s.lastMonth;
     return Container(
       key: const Key('streak_card'),
@@ -165,6 +165,32 @@ class StreakCard extends StatelessWidget {
                 label: t.tr('先月', 'Last month'),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            key: const Key('streak_message'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: m.color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Icon(m.icon, size: 20, color: m.color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    m.text,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

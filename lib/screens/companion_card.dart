@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/companion.dart';
-import '../data/training_stats.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
-import 'streak_message.dart';
 
 /// Home-screen growth companion: a cat or bull terrier that levels up with
 /// XP, gets buffer as the big three grow, and only looks tired (never loses
@@ -15,11 +13,8 @@ class CompanionCard extends StatelessWidget {
     required this.state,
     required this.kind,
     required this.t,
-    this.stats,
   });
 
-  /// Training pace / streak; its one-line message is shown under the pet.
-  final TrainingStats? stats;
   final CompanionState state;
 
   /// 'cat' or 'dog'.
@@ -217,47 +212,6 @@ class CompanionCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-          if (stats != null) ...[
-            const SizedBox(height: 12),
-            _PaceNote(stats: stats!, t: t),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// The weekly-pace / streak message, shown as the pet's comment.
-class _PaceNote extends StatelessWidget {
-  const _PaceNote({required this.stats, required this.t});
-  final TrainingStats stats;
-  final Strings t;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = paceMessage(stats, t);
-    return Container(
-      key: const Key('streak_message'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: m.color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Icon(m.icon, size: 20, color: m.color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              m.text,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textDark,
-              ),
-            ),
           ),
         ],
       ),

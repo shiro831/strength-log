@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +9,7 @@ import '../data/models/meal.dart';
 import '../l10n/format.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import '../util/image_pick.dart';
 import '../data/energy.dart';
 import 'energy_profile_dialog.dart';
 import 'meal_charts.dart';
@@ -18,7 +21,10 @@ import 'tab_request.dart';
 /// Day view of the food log: totals for the day (P / F / C and kcal) and the
 /// meals eaten, with one-tap photo logging.
 class MealsScreen extends StatefulWidget {
-  const MealsScreen({super.key, this.now});
+  const MealsScreen({super.key, this.now, this.pickImage = pickImageJpeg});
+
+  /// Opens the phone's photo menu (take photo / library). Injectable for tests.
+  final Future<Uint8List?> Function() pickImage;
   final DateTime? now;
 
   @override
@@ -34,12 +40,37 @@ class _MealsScreenState extends State<MealsScreen> {
   void _shift(int n) =>
       setState(() => _day = DateTime(_day.year, _day.month, _day.day + n));
 
-  Future<void> _add({bool photo = false}) => Navigator.push(
+  Future<void> _add() => Navigator.push(
     context,
-    MaterialPageRoute(
-      builder: (_) => MealEditScreen(day: _day, startWithPhoto: photo),
-    ),
+    MaterialPageRoute(builder: (_) => MealEditScreen(day: _day)),
   );
+
+  /// The photo menu must open inside the tap itself (iOS Safari blocks it
+  /// otherwise), so pick first, then open the editor, which analyses at once.
+  Future<void> _addByPhoto() async {
+    final t = Strings(context.read<AppDatabase>().settings.isJa);
+    final messenger = ScaffoldMessenger.of(context);
+    Uint8List? bytes;
+    try {
+      bytes = await widget.pickImage();
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            t.tr('写真を読み込めませんでした: $e', 'Could not read the photo: $e'),
+          ),
+        ),
+      );
+      return;
+    }
+    if (!mounted || bytes == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MealEditScreen(day: _day, initialPhoto: bytes),
+      ),
+    );
+  }
 
   Future<void> _edit(Meal m) => Navigator.push(
     context,
@@ -196,7 +227,7 @@ class _MealsScreenState extends State<MealsScreen> {
           FloatingActionButton.extended(
             key: const Key('meal_add_photo'),
             heroTag: 'meal_photo',
-            onPressed: () => _add(photo: true),
+            onPressed: _addByPhoto,
             icon: const Icon(Icons.photo_camera_outlined),
             label: Text(t.tr('写真で記録', 'Log by photo')),
           ),

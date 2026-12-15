@@ -31,12 +31,14 @@ class FakeAnalyzer implements MealAnalysisService {
   final MealEstimate? result;
   final AiException? error;
   String? lastHint;
+  int calls = 0;
   @override
   Future<MealEstimate> analyze(
     Uint8List jpeg, {
     String? hint,
     required bool ja,
   }) async {
+    calls++;
     lastHint = hint;
     if (error != null) throw error!;
     return result!;
@@ -117,14 +119,7 @@ void main() {
   ) async {
     final db = await openDb(tester);
     await tester.pumpWidget(
-      app(
-        db,
-        MealEditScreen(
-          day: day,
-          startWithPhoto: true,
-          pickImage: () async => _png,
-        ),
-      ),
+      app(db, MealEditScreen(day: day, initialPhoto: _png)),
     );
     await tester.pump();
     await tester.pump();
@@ -132,6 +127,47 @@ void main() {
     expect(find.byKey(const Key('meal_photo')), findsOneWidget);
     expect(find.byKey(const Key('meal_set_key')), findsOneWidget);
     expect(find.byKey(const Key('meal_analyze')), findsNothing);
+  });
+
+  testWidgets('photo button: picks first, then opens the editor', (
+    tester,
+  ) async {
+    final db = await openDb(tester);
+    var picked = 0;
+    await tester.pumpWidget(
+      app(
+        db,
+        MealsScreen(
+          now: day,
+          pickImage: () async {
+            picked++;
+            return _png;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('meal_add_photo')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(picked, 1);
+    expect(find.byType(MealEditScreen), findsOneWidget);
+    expect(find.byKey(const Key('meal_photo')), findsOneWidget);
+  });
+
+  testWidgets('photo button: cancelling the picker opens nothing', (
+    tester,
+  ) async {
+    final db = await openDb(tester);
+    await tester.pumpWidget(
+      app(db, MealsScreen(now: day, pickImage: () async => null)),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('meal_add_photo')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(MealEditScreen), findsNothing);
   });
 
   testWidgets('analysis fills the fields and marks the meal as AI', (
@@ -145,8 +181,7 @@ void main() {
         db,
         MealEditScreen(
           day: day,
-          startWithPhoto: true,
-          pickImage: () async => _png,
+          initialPhoto: _png,
           analyzerBuilder: (_) => fake,
         ),
       ),
@@ -154,10 +189,13 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump();
+    // analysed on its own, without tapping the analyze button
+    expect(fake.calls, 1);
     await tester.enterText(find.byKey(const Key('meal_hint')), '大盛り');
     await tester.tap(find.byKey(const Key('meal_analyze')));
     await tester.pump();
     await tester.pump();
+    expect(fake.calls, 2);
     expect(fake.lastHint, '大盛り');
     expect(find.byKey(const Key('meal_breakdown')), findsOneWidget);
     expect(
@@ -204,16 +242,13 @@ void main() {
           MealEditScreen(
             key: UniqueKey(),
             day: day,
-            startWithPhoto: true,
-            pickImage: () async => _png,
+            initialPhoto: _png,
             analyzerBuilder: (_) => svc,
           ),
         ),
       );
       await tester.pump();
       await tester.pump();
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('meal_analyze')));
       await tester.pump();
       await tester.pump();
     }

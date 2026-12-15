@@ -46,7 +46,7 @@ class MealEditScreen extends StatefulWidget {
     super.key,
     required this.day,
     this.initial,
-    this.startWithPhoto = false,
+    this.initialPhoto,
     this.pickImage = _defaultPick,
     this.analyzerBuilder = _defaultAnalyzer,
   });
@@ -54,7 +54,10 @@ class MealEditScreen extends StatefulWidget {
   /// Calendar day the meal is logged on (date part only).
   final DateTime day;
   final Meal? initial;
-  final bool startWithPhoto;
+
+  /// A photo already picked by the caller (inside the tap that opened this
+  /// screen, which iOS Safari requires). It is analysed right away.
+  final Uint8List? initialPhoto;
   final ImagePicker pickImage;
   final AnalyzerBuilder analyzerBuilder;
 
@@ -87,8 +90,10 @@ class _MealEditScreenState extends State<MealEditScreen> {
     _hint = TextEditingController();
     _slot = m?.slot ?? MealSlot.forHour(DateTime.now().hour);
     _ai = m?.ai ?? false;
-    if (widget.startWithPhoto && m == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _choosePhoto());
+    final first = widget.initialPhoto;
+    if (first != null && m == null) {
+      _photo = first;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _autoAnalyze());
     }
   }
 
@@ -114,6 +119,7 @@ class _MealEditScreenState extends State<MealEditScreen> {
         _estimate = null;
         _error = null;
       });
+      await _autoAnalyze();
     } catch (e) {
       if (!mounted) return;
       setState(
@@ -121,6 +127,13 @@ class _MealEditScreenState extends State<MealEditScreen> {
             _error = t.tr('写真を読み込めませんでした: $e', 'Could not read the photo: $e'),
       );
     }
+  }
+
+  /// Analyse straight after a photo is taken / chosen (no extra button tap).
+  Future<void> _autoAnalyze() async {
+    if (!mounted || _busy || _photo == null) return;
+    if (context.read<AppDatabase>().openAiKey == null) return;
+    await _analyze();
   }
 
   String _errorText(Strings t, AiException e) => switch (e.kind) {
@@ -289,8 +302,7 @@ class _MealEditScreenState extends State<MealEditScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          if (imagePickSupported || widget.startWithPhoto || _photo != null)
-            _photoCard(db, t),
+          if (imagePickSupported || _photo != null) _photoCard(db, t),
           const SizedBox(height: 12),
           Container(
             decoration: AppTheme.cardDecoration(),
@@ -485,7 +497,11 @@ class _MealEditScreenState extends State<MealEditScreen> {
                       )
                     : const Icon(Icons.auto_awesome),
                 label: Text(
-                  _busy ? t.tr('解析中…', 'Analyzing…') : t.tr('AIで解析', 'Analyze'),
+                  _busy
+                      ? t.tr('解析中…', 'Analyzing…')
+                      : _estimate != null
+                      ? t.tr('補足を入れて再解析', 'Re-analyze with the hint')
+                      : t.tr('AIで解析', 'Analyze'),
                 ),
               ),
           ],
@@ -523,7 +539,11 @@ class _MealEditScreenState extends State<MealEditScreen> {
       const SizedBox(height: 6),
       FilledButton.tonalIcon(
         key: const Key('meal_set_key'),
-        onPressed: () => showOpenAiKeyDialog(context, db: db, t: t),
+        onPressed: () async {
+          await showOpenAiKeyDialog(context, db: db, t: t);
+          // Key just saved: analyse the photo that is already waiting.
+          if (mounted && _estimate == null) await _autoAnalyze();
+        },
         icon: const Icon(Icons.key),
         label: Text(t.tr('APIキーを設定', 'Set API key')),
       ),

@@ -203,6 +203,96 @@ const List<RoutinePreset> kRoutinePresets = [
       ),
     ],
   ),
+  RoutinePreset(
+    id: 'preset_bw_upper',
+    nameJa: '自重・上半身（器具なし）',
+    nameEn: 'Bodyweight upper (no equipment)',
+    descJa: 'ホテルの部屋でOK。椅子があれば足上げ腕立てとディップスも',
+    descEn: 'Hotel-room friendly. A chair adds feet-up push-ups and dips',
+    items: [
+      RoutineItem(
+        exerciseId: 'push_up',
+        targetSets: 3,
+        repsMin: 10,
+        repsMax: 20,
+      ),
+      RoutineItem(
+        exerciseId: 'decline_push_up',
+        targetSets: 3,
+        repsMin: 8,
+        repsMax: 15,
+      ),
+      RoutineItem(
+        exerciseId: 'pike_push_up',
+        targetSets: 3,
+        repsMin: 6,
+        repsMax: 12,
+      ),
+      RoutineItem(
+        exerciseId: 'diamond_push_up',
+        targetSets: 3,
+        repsMin: 6,
+        repsMax: 12,
+      ),
+      RoutineItem(
+        exerciseId: 'bench_dips',
+        targetSets: 3,
+        repsMin: 10,
+        repsMax: 15,
+      ),
+      RoutineItem(
+        exerciseId: 'superman',
+        targetSets: 3,
+        repsMin: 12,
+        repsMax: 20,
+      ),
+    ],
+  ),
+  RoutinePreset(
+    id: 'preset_bw_lower',
+    nameJa: '自重・下半身（器具なし）',
+    nameEn: 'Bodyweight lower (no equipment)',
+    descJa: 'ホテルの部屋でOK。椅子があれば片脚スクワットも',
+    descEn: 'Hotel-room friendly. A chair adds split squats',
+    items: [
+      RoutineItem(
+        exerciseId: 'bodyweight_squat',
+        targetSets: 3,
+        repsMin: 15,
+        repsMax: 25,
+      ),
+      RoutineItem(
+        exerciseId: 'reverse_lunge',
+        targetSets: 3,
+        repsMin: 10,
+        repsMax: 15,
+      ),
+      RoutineItem(
+        exerciseId: 'chair_split_squat',
+        targetSets: 3,
+        repsMin: 8,
+        repsMax: 12,
+      ),
+      RoutineItem(
+        exerciseId: 'single_leg_rdl',
+        targetSets: 3,
+        repsMin: 8,
+        repsMax: 12,
+      ),
+      RoutineItem(
+        exerciseId: 'single_leg_glute_bridge',
+        targetSets: 3,
+        repsMin: 10,
+        repsMax: 15,
+      ),
+      RoutineItem(
+        exerciseId: 'bodyweight_calf_raise',
+        targetSets: 3,
+        repsMin: 15,
+        repsMax: 25,
+      ),
+    ],
+  ),
 ];
 
 /// Builds routine items from what was actually done in [session].

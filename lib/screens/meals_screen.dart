@@ -45,32 +45,8 @@ class _MealsScreenState extends State<MealsScreen> {
     MaterialPageRoute(builder: (_) => MealEditScreen(day: _day)),
   );
 
-  /// The photo menu must open inside the tap itself (iOS Safari blocks it
-  /// otherwise), so pick first, then open the editor, which analyses at once.
-  Future<void> _addByPhoto() async {
-    final t = Strings(context.read<AppDatabase>().settings.isJa);
-    final messenger = ScaffoldMessenger.of(context);
-    Uint8List? bytes;
-    try {
-      bytes = await widget.pickImage();
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            t.tr('写真を読み込めませんでした: $e', 'Could not read the photo: $e'),
-          ),
-        ),
-      );
-      return;
-    }
-    if (!mounted || bytes == null) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MealEditScreen(day: _day, initialPhoto: bytes),
-      ),
-    );
-  }
+  Future<void> _addByPhoto() =>
+      logMealByPhoto(context, day: _day, pick: widget.pickImage);
 
   Future<void> _edit(Meal m) => Navigator.push(
     context,
@@ -224,17 +200,48 @@ class _MealsScreenState extends State<MealsScreen> {
             child: const Icon(Icons.edit_outlined),
           ),
           const SizedBox(height: 10),
-          FloatingActionButton.extended(
+          FloatingActionButton(
             key: const Key('meal_add_photo'),
             heroTag: 'meal_photo',
+            tooltip: t.tr('写真で記録', 'Log by photo'),
             onPressed: _addByPhoto,
-            icon: const Icon(Icons.photo_camera_outlined),
-            label: Text(t.tr('写真で記録', 'Log by photo')),
+            child: const Icon(Icons.photo_camera_outlined),
           ),
         ],
       ),
     );
   }
+}
+
+/// The photo menu must open inside the tap itself (iOS Safari blocks it
+/// otherwise), so pick first, then open the editor, which analyses at once.
+Future<void> logMealByPhoto(
+  BuildContext context, {
+  required DateTime day,
+  Future<Uint8List?> Function() pick = pickImageJpeg,
+}) async {
+  final t = Strings(context.read<AppDatabase>().settings.isJa);
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
+  Uint8List? bytes;
+  try {
+    bytes = await pick();
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          t.tr('写真を読み込めませんでした: $e', 'Could not read the photo: $e'),
+        ),
+      ),
+    );
+    return;
+  }
+  if (bytes == null) return;
+  await navigator.push(
+    MaterialPageRoute(
+      builder: (_) => MealEditScreen(day: day, initialPhoto: bytes),
+    ),
+  );
 }
 
 /// Big P / F / C numbers plus kcal and an energy-share bar.
@@ -482,6 +489,14 @@ class MealsHomeCard extends StatelessWidget {
                     key: const Key('home_kcal'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
+                const SizedBox(width: 4),
+                IconButton.filled(
+                  key: const Key('home_meal_photo'),
+                  tooltip: t.tr('写真で記録', 'Log by photo'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => logMealByPhoto(context, day: today),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                ),
                 const Icon(Icons.chevron_right, color: AppTheme.primary),
               ],
             ),

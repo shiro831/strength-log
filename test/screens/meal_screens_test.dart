@@ -147,6 +147,14 @@ void main() {
       ),
     );
     await tester.pump();
+    // icon-only button: no text label
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('meal_add_photo')),
+        matching: find.byType(Text),
+      ),
+      findsNothing,
+    );
     await tester.tap(find.byKey(const Key('meal_add_photo')));
     await tester.pump();
     await tester.pump();
@@ -355,6 +363,8 @@ void main() {
       findsNothing,
     ); // removed from home
     expect(find.textContaining('410'), findsWidgets);
+    // camera icon (no text) on the home card
+    expect(find.byKey(const Key('home_meal_photo')), findsOneWidget);
   });
 }
 

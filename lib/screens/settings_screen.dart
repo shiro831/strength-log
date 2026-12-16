@@ -630,8 +630,11 @@ class SettingsScreen extends StatelessWidget {
         SnackBar(
           content: Text(
             t.tr(
-              '読み込みました: 記録${r.sessions}件 / ルーティン${r.routines}件',
-              'Imported: ${r.sessions} workouts / ${r.routines} routines',
+              '読み込みました: トレーニング${r.sessions}件 / ルーティン${r.routines}件 / '
+                  '体重${r.bodyWeights}件 / 食事${r.meals}件 / 自作種目${r.customExercises}件',
+              'Imported: ${r.sessions} workouts / ${r.routines} routines / '
+                  '${r.bodyWeights} weights / ${r.meals} meals / '
+                  '${r.customExercises} custom exercises',
             ),
           ),
           backgroundColor: AppTheme.successGreen,

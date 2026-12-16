@@ -79,6 +79,9 @@ class _MealEditScreenState extends State<MealEditScreen> {
   bool _busy = false;
   String? _error;
 
+  /// True when the shown estimate / error came from the meal name (not a photo).
+  bool _textMode = false;
+
   @override
   void initState() {
     super.initState();
@@ -134,6 +137,68 @@ class _MealEditScreenState extends State<MealEditScreen> {
     await _analyze();
   }
 
+  /// "AI estimate" button next to the meal name: fills P / F / C from the name.
+  Future<void> _analyzeName() async {
+    final db = context.read<AppDatabase>();
+    final t = Strings(db.settings.isJa);
+    final name = _name.text.trim();
+    if (_busy) return;
+    if (name.isEmpty) {
+      setState(() {
+        _textMode = true;
+        _estimate = null;
+        _error = t.tr(
+          'メニュー名を入力してください。例: 鶏むね肉200gとご飯',
+          'Type the meal name first, e.g. 200 g chicken breast and rice.',
+        );
+      });
+      return;
+    }
+    if (db.openAiKey == null) {
+      await showOpenAiKeyDialog(context, db: db, t: t);
+      if (!mounted || db.openAiKey == null) return;
+    }
+    setState(() {
+      _busy = true;
+      _textMode = true;
+      _error = null;
+    });
+    try {
+      final est = await widget.analyzerBuilder(db).analyzeText(name, ja: t.ja);
+      if (!mounted) return;
+      if (!est.isFood || est.items.isEmpty) {
+        setState(() {
+          _busy = false;
+          _estimate = null;
+          _error = est.note.isNotEmpty
+              ? '${t.tr('食べ物として認識できませんでした', 'No food recognised')}: ${est.note}'
+              : t.tr('食べ物として認識できませんでした。', 'No food recognised.');
+        });
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _estimate = est;
+        _ai = true;
+        _p.text = formatGrams(est.protein);
+        _f.text = formatGrams(est.fat);
+        _c.text = formatGrams(est.carbs);
+      });
+    } on AiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _errorText(t, e);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '${t.tr('解析に失敗しました', 'Analysis failed')}: $e';
+      });
+    }
+  }
+
   String _errorText(Strings t, AiException e) => switch (e.kind) {
     AiErrorKind.noKey => t.tr('APIキーが未設定です。', 'The API key is not set.'),
     AiErrorKind.badKey => t.tr(
@@ -164,6 +229,7 @@ class _MealEditScreenState extends State<MealEditScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _textMode = false;
     });
     try {
       final est = await widget
@@ -308,13 +374,45 @@ class _MealEditScreenState extends State<MealEditScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  key: const Key('meal_name'),
-                  controller: _name,
-                  decoration: InputDecoration(
-                    labelText: t.tr('メニュー名', 'Meal name'),
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('meal_name'),
+                        controller: _name,
+                        textInputAction: TextInputAction.done,
+                        decoration: InputDecoration(
+                          labelText: t.tr('メニュー名', 'Meal name'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonalIcon(
+                      key: const Key('meal_name_ai'),
+                      onPressed: _busy ? null : _analyzeName,
+                      icon: _busy && _textMode
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.auto_awesome, size: 18),
+                      label: Text(
+                        _busy && _textMode
+                            ? t.tr('推定中…', 'Working…')
+                            : t.tr('AIで推定', 'AI estimate'),
+                      ),
+                    ),
+                  ],
                 ),
+                if (_textMode) ...[
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    _errorBox(),
+                  ],
+                  if (_estimate != null) _breakdown(_estimate!, t),
+                ],
                 const SizedBox(height: 10),
                 Wrap(
                   children: [
@@ -521,26 +619,28 @@ class _MealEditScreenState extends State<MealEditScreen> {
                 ),
               ),
           ],
-          if (_error != null) ...[
+          if (_error != null && !_textMode) ...[
             const SizedBox(height: 10),
-            Container(
-              key: const Key('meal_error'),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppTheme.errorRed.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                _error!,
-                style: const TextStyle(color: AppTheme.errorRed, fontSize: 13),
-              ),
-            ),
+            _errorBox(),
           ],
-          if (_estimate != null) _breakdown(_estimate!, t),
+          if (_estimate != null && !_textMode) _breakdown(_estimate!, t),
         ],
       ),
     );
   }
+
+  Widget _errorBox() => Container(
+    key: const Key('meal_error'),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: AppTheme.errorRed.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      _error!,
+      style: const TextStyle(color: AppTheme.errorRed, fontSize: 13),
+    ),
+  );
 
   Widget _noKey(AppDatabase db, Strings t) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

@@ -62,6 +62,9 @@ abstract class MealAnalysisService {
     String? hint,
     required bool ja,
   });
+
+  /// Estimates from the meal's name alone (e.g. "鶏むね肉200gとご飯").
+  Future<MealEstimate> analyzeText(String meal, {required bool ja});
 }
 
 /// Calls the OpenAI Chat Completions API straight from the app with the
@@ -128,34 +131,67 @@ Rules:
 - Write "name", the item names and "note" in ${ja ? 'Japanese' : 'English'}.
 - Do not output calories; they are computed from the macros.''';
 
+  static String textSystemPrompt(bool ja) =>
+      '''
+You estimate the macronutrients of a meal from its name or short description for someone who lifts weights and logs protein, fat and carbohydrate.
+
+Rules:
+- Split the meal into its distinct dishes / ingredients as items, with the estimated served weight in grams (cooked / as eaten) and protein, fat and carbohydrate in grams for each.
+- If the text gives amounts (for example "200g", "2 eggs", "large rice"), use them exactly. Otherwise assume one typical Japanese serving (a standard restaurant or home portion) and say so in "note".
+- Include normal cooking oil, sauces and dressings for that dish in the fat and carbohydrate numbers.
+- Be realistic. Do not inflate or deflate. If unsure, pick the most likely value and lower the confidence.
+- "name" is a short name for the whole meal. "note" is one short sentence about the biggest assumption (for example the portion size).
+- If the text is not food or drink, set is_food to false, return no items, and explain in "note".
+- Write "name", the item names and "note" in ${ja ? 'Japanese' : 'English'}.
+- Do not output calories; they are computed from the macros.''';
+
+  @override
+  Future<MealEstimate> analyzeText(String meal, {required bool ja}) async {
+    final text = meal.trim();
+    if (text.isEmpty) {
+      throw const AiException(AiErrorKind.notFood, 'The meal name is empty.');
+    }
+    return _call(textSystemPrompt(ja), [
+      {
+        'type': 'text',
+        'text':
+            'Estimate the protein, fat and carbohydrate of this meal: $text',
+      },
+    ]);
+  }
+
   @override
   Future<MealEstimate> analyze(
     Uint8List jpeg, {
     String? hint,
     required bool ja,
   }) async {
-    if (apiKey.trim().isEmpty) {
-      throw const AiException(AiErrorKind.noKey, 'API key is not set.');
-    }
     final dataUrl = 'data:image/jpeg;base64,${base64Encode(jpeg)}';
     final userText = (hint == null || hint.trim().isEmpty)
         ? 'Estimate the protein, fat and carbohydrate of this meal.'
         : 'Estimate the protein, fat and carbohydrate of this meal. '
               'Hint from the user: ${hint.trim()}';
+    return _call(systemPrompt(ja), [
+      {'type': 'text', 'text': userText},
+      {
+        'type': 'image_url',
+        'image_url': {'url': dataUrl, 'detail': 'auto'},
+      },
+    ]);
+  }
+
+  Future<MealEstimate> _call(
+    String system,
+    List<Map<String, Object>> user,
+  ) async {
+    if (apiKey.trim().isEmpty) {
+      throw const AiException(AiErrorKind.noKey, 'API key is not set.');
+    }
     final body = jsonEncode({
       'model': model,
       'messages': [
-        {'role': 'system', 'content': systemPrompt(ja)},
-        {
-          'role': 'user',
-          'content': [
-            {'type': 'text', 'text': userText},
-            {
-              'type': 'image_url',
-              'image_url': {'url': dataUrl, 'detail': 'auto'},
-            },
-          ],
-        },
+        {'role': 'system', 'content': system},
+        {'role': 'user', 'content': user},
       ],
       'response_format': {
         'type': 'json_schema',

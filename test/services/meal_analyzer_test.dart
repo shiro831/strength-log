@@ -90,6 +90,52 @@ void main() {
     },
   );
 
+  test('analyzeText sends only the meal name (no image)', () async {
+    late http.Request seen;
+    final a = analyzer(
+      MockClient((req) async {
+        seen = req;
+        return http.Response(
+          reply(good),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    final est = await a.analyzeText('鮭定食 ご飯大盛り', ja: true);
+    expect(est.protein, 21.7);
+    final body = jsonDecode(seen.body) as Map;
+    final msgs = body['messages'] as List;
+    expect(msgs.first['content'], contains('from its name'));
+    final user = msgs.last['content'] as List;
+    expect(user.length, 1);
+    expect(user.first['text'], contains('鮭定食 ご飯大盛り'));
+    expect(jsonEncode(body), isNot(contains('image_url')));
+  });
+
+  test(
+    'analyzeText: empty name and empty key do not call the network',
+    () async {
+      var called = false;
+      final a = analyzer(
+        MockClient((_) async {
+          called = true;
+          return http.Response('', 200);
+        }),
+      );
+      expect(await kindOf(a.analyzeText('  ', ja: true)), AiErrorKind.notFood);
+      final b = analyzer(
+        MockClient((_) async {
+          called = true;
+          return http.Response('', 200);
+        }),
+        key: ' ',
+      );
+      expect(await kindOf(b.analyzeText('卵', ja: true)), AiErrorKind.noKey);
+      expect(called, isFalse);
+    },
+  );
+
   test('empty key throws noKey without calling the network', () async {
     var called = false;
     final a = analyzer(

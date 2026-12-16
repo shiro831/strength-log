@@ -32,6 +32,7 @@ class FakeAnalyzer implements MealAnalysisService {
   final AiException? error;
   String? lastHint;
   int calls = 0;
+  String? lastText;
   @override
   Future<MealEstimate> analyze(
     Uint8List jpeg, {
@@ -40,6 +41,14 @@ class FakeAnalyzer implements MealAnalysisService {
   }) async {
     calls++;
     lastHint = hint;
+    if (error != null) throw error!;
+    return result!;
+  }
+
+  @override
+  Future<MealEstimate> analyzeText(String meal, {required bool ja}) async {
+    calls++;
+    lastText = meal;
     if (error != null) throw error!;
     return result!;
   }
@@ -127,6 +136,71 @@ void main() {
     expect(find.byKey(const Key('meal_photo')), findsOneWidget);
     expect(find.byKey(const Key('meal_set_key')), findsOneWidget);
     expect(find.byKey(const Key('meal_analyze')), findsNothing);
+  });
+
+  testWidgets('AI estimate button fills P/F/C from the meal name', (
+    tester,
+  ) async {
+    final db = await openDb(tester);
+    await tester.runAsync(() => db.saveOpenAi(key: 'sk-x'));
+    final fake = FakeAnalyzer(result: _estimate);
+    await tester.pumpWidget(
+      app(db, MealEditScreen(day: day, analyzerBuilder: (_) => fake)),
+    );
+    await tester.pump();
+    // empty name: asks for a name, nothing is sent
+    await tester.tap(find.byKey(const Key('meal_name_ai')));
+    await tester.pump();
+    expect(fake.calls, 0);
+    expect(find.byKey(const Key('meal_error')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('meal_name')), '鮭定食');
+    await tester.tap(find.byKey(const Key('meal_name_ai')));
+    await tester.pump();
+    await tester.pump();
+    expect(fake.lastText, '鮭定食');
+    expect(find.byKey(const Key('meal_error')), findsNothing);
+    expect(find.byKey(const Key('meal_breakdown')), findsOneWidget);
+    String field(String k) =>
+        tester.widget<TextField>(find.byKey(Key(k))).controller!.text;
+    expect(field('meal_p'), '22');
+    expect(field('meal_c'), '56');
+    // the typed name is kept as it is
+    expect(field('meal_name'), '鮭定食');
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('meal_save')));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(db.mealsOn(day).single.ai, isTrue);
+  });
+
+  testWidgets('AI estimate by name shows API errors', (tester) async {
+    final db = await openDb(tester);
+    await tester.runAsync(() => db.saveOpenAi(key: 'sk-x'));
+    await tester.pumpWidget(
+      app(
+        db,
+        MealEditScreen(
+          day: day,
+          analyzerBuilder: (_) =>
+              FakeAnalyzer(error: const AiException(AiErrorKind.quota, 'x')),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('meal_name')), 'ラーメン');
+    await tester.tap(find.byKey(const Key('meal_name_ai')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('429'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('meal_p')))
+          .controller!
+          .text,
+      '',
+    );
   });
 
   testWidgets('photo button: picks first, then opens the editor', (

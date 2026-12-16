@@ -15,11 +15,15 @@ class StreakCard extends StatelessWidget {
     required this.t,
     this.now,
     this.muscles = const {},
+    this.planned = const {},
   });
   final TrainingStats stats;
 
   /// Body parts trained per day (shown under the week's flames).
   final Map<DateTime, List<MuscleGroup>> muscles;
+
+  /// Planned body parts per future day (same data as the calendar tab).
+  final Map<DateTime, List<MuscleGroup>> planned;
   final Strings t;
 
   /// Defaults to the current time; injectable for tests.
@@ -131,6 +135,7 @@ class StreakCard extends StatelessWidget {
             t: t,
             today: now ?? DateTime.now(),
             muscles: muscles,
+            planned: planned,
           ),
           const SizedBox(height: 14),
           Row(
@@ -264,11 +269,19 @@ class _WeekStrip extends StatelessWidget {
     required this.t,
     required this.today,
     required this.muscles,
+    required this.planned,
   });
   final Map<DateTime, List<MuscleGroup>> muscles;
+  final Map<DateTime, List<MuscleGroup>> planned;
   final TrainingStats stats;
   final Strings t;
   final DateTime today;
+
+  List<MuscleGroup>? _plannedOn(DateTime start, int i, DateTime todayDate) {
+    final d = DateTime(start.year, start.month, start.day + i);
+    if (d.isBefore(todayDate)) return null;
+    return planned[d];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -276,6 +289,7 @@ class _WeekStrip extends StatelessWidget {
         ? const ['月', '火', '水', '木', '金', '土', '日']
         : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final todayIdx = today.weekday - 1;
+    final todayDate = DateTime(today.year, today.month, today.day);
     return Row(
       key: const Key('week_strip'),
       children: [
@@ -290,6 +304,9 @@ class _WeekStrip extends StatelessWidget {
                 stats.weekStart.day + i,
               ),
               trained: stats.weekTrained[i],
+              plannedGroups: stats.weekTrained[i]
+                  ? null
+                  : _plannedOn(stats.weekStart, i, todayDate),
               groups:
                   muscles[DateTime(
                     stats.weekStart.year,
@@ -317,7 +334,9 @@ class _DayCell extends StatelessWidget {
     required this.isFuture,
     required this.groups,
     required this.ja,
+    this.plannedGroups,
   });
+  final List<MuscleGroup>? plannedGroups;
   final List<MuscleGroup> groups;
   final bool ja;
   final String label;
@@ -328,6 +347,7 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isPlanned = plannedGroups != null;
     final Color circle = trained
         ? AppTheme.warningAmber.withValues(alpha: 0.16)
         : Colors.transparent;
@@ -348,16 +368,27 @@ class _DayCell extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isToday && !trained ? AppTheme.primarySoft : circle,
+            color: (isToday || isPlanned) && !trained
+                ? AppTheme.primarySoft
+                : circle,
             border: isToday
                 ? Border.all(color: AppTheme.primary, width: 2.5)
-                : null,
+                : (isPlanned
+                      ? Border.all(color: AppTheme.primaryLight, width: 1.5)
+                      : null),
           ),
           child: trained
               ? const Icon(
                   Icons.local_fire_department,
                   color: AppTheme.warningAmber,
                   size: 24,
+                )
+              : isPlanned
+              ? const Icon(
+                  Icons.fitness_center,
+                  key: Key('week_planned_icon'),
+                  color: AppTheme.primary,
+                  size: 18,
                 )
               : Text(
                   '${date.day}',
@@ -373,7 +404,7 @@ class _DayCell extends StatelessWidget {
         SizedBox(height: 3),
         MuscleLabel(
           key: Key('week_muscle_${date.day}'),
-          groups: trained ? groups : const [],
+          groups: trained ? groups : (plannedGroups ?? const []),
           ja: ja,
         ),
       ],

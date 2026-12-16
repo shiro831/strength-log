@@ -10,16 +10,14 @@ import '../l10n/strings.dart';
 import '../services/meal_analyzer.dart';
 import '../theme/app_theme.dart';
 import '../util/image_pick.dart';
+import '../util/photo_pick_area.dart';
 import 'ai_key_dialog.dart';
 import 'pill_chip.dart';
 
-typedef ImagePicker = Future<Uint8List?> Function(Rect? anchor);
 typedef AnalyzerBuilder = MealAnalysisService Function(AppDatabase db);
 
 MealAnalysisService _defaultAnalyzer(AppDatabase db) =>
     OpenAiMealAnalyzer(apiKey: db.openAiKey ?? '', model: db.openAiModel);
-
-Future<Uint8List?> _defaultPick(Rect? anchor) => pickImageJpeg(anchor: anchor);
 
 /// Parses "12", "12.5", "12,5" and full-width digits; empty or junk is 0.
 double parseGrams(String s) {
@@ -47,7 +45,7 @@ class MealEditScreen extends StatefulWidget {
     required this.day,
     this.initial,
     this.initialPhoto,
-    this.pickImage = _defaultPick,
+    this.pickImage,
     this.analyzerBuilder = _defaultAnalyzer,
   });
 
@@ -58,7 +56,9 @@ class MealEditScreen extends StatefulWidget {
   /// A photo already picked by the caller (inside the tap that opened this
   /// screen, which iOS Safari requires). It is analysed right away.
   final Uint8List? initialPhoto;
-  final ImagePicker pickImage;
+
+  /// Tests only: replaces the phone's photo menu.
+  final Future<Uint8List?> Function()? pickImage;
   final AnalyzerBuilder analyzerBuilder;
 
   @override
@@ -109,24 +109,22 @@ class _MealEditScreenState extends State<MealEditScreen> {
   double get _fat => parseGrams(_f.text);
   double get _carbs => parseGrams(_c.text);
 
-  Future<void> _choosePhoto([Rect? anchor]) async {
+  void _gotPhoto(Uint8List bytes) {
+    if (!mounted) return;
+    setState(() {
+      _photo = bytes;
+      _estimate = null;
+      _error = null;
+    });
+    _autoAnalyze();
+  }
+
+  void _photoError(Object e) {
+    if (!mounted) return;
     final t = Strings(context.read<AppDatabase>().settings.isJa);
-    try {
-      final bytes = await widget.pickImage(anchor);
-      if (!mounted || bytes == null) return;
-      setState(() {
-        _photo = bytes;
-        _estimate = null;
-        _error = null;
-      });
-      await _autoAnalyze();
-    } catch (e) {
-      if (!mounted) return;
-      setState(
-        () =>
-            _error = t.tr('写真を読み込めませんでした: $e', 'Could not read the photo: $e'),
-      );
-    }
+    setState(
+      () => _error = t.tr('写真を読み込めませんでした: $e', 'Could not read the photo: $e'),
+    );
   }
 
   /// Analyse straight after a photo is taken / chosen (no extra button tap).
@@ -422,6 +420,33 @@ class _MealEditScreenState extends State<MealEditScreen> {
     ),
   );
 
+  Widget _pickButton(Strings t) {
+    final label = Text(
+      _photo == null
+          ? t.tr('写真を撮る / 選ぶ', 'Take / choose photo')
+          : t.tr('写真を変更', 'Change photo'),
+    );
+    const icon = Icon(Icons.photo_camera_outlined);
+    if (_busy) {
+      return OutlinedButton.icon(
+        key: const Key('meal_pick_photo'),
+        onPressed: null,
+        icon: icon,
+        label: label,
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: PhotoPickArea(
+        key: const Key('meal_pick_photo'),
+        testPicker: widget.pickImage,
+        onPicked: _gotPhoto,
+        onError: _photoError,
+        child: OutlinedButton.icon(onPressed: () {}, icon: icon, label: label),
+      ),
+    );
+  }
+
   Widget _photoCard(AppDatabase db, Strings t) {
     final hasKey = db.openAiKey != null;
     return Container(
@@ -456,16 +481,7 @@ class _MealEditScreenState extends State<MealEditScreen> {
               ),
             ),
           if (_photo != null) const SizedBox(height: 10),
-          OutlinedButton.icon(
-            key: const Key('meal_pick_photo'),
-            onPressed: _busy ? null : () => _choosePhoto(anchorOf(context)),
-            icon: const Icon(Icons.photo_camera_outlined),
-            label: Text(
-              _photo == null
-                  ? t.tr('写真を撮る / 選ぶ', 'Take / choose photo')
-                  : t.tr('写真を変更', 'Change photo'),
-            ),
-          ),
+          _pickButton(t),
           if (_photo != null) ...[
             const SizedBox(height: 10),
             TextField(

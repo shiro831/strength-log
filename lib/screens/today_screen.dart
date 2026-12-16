@@ -77,6 +77,7 @@ class TodayScreen extends StatelessWidget {
           stats: stats,
           t: t,
           muscles: dayMuscleGroups(sessions, defs),
+          planned: {for (final d in db.plannedDays()) d.date: d.groups},
         ),
         const SizedBox(height: 16),
         MealsHomeCard(db: db, t: t),

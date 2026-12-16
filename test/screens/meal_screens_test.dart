@@ -139,7 +139,7 @@ void main() {
         db,
         MealsScreen(
           now: day,
-          pickImage: (_) async {
+          pickImage: () async {
             picked++;
             return _png;
           },
@@ -169,7 +169,7 @@ void main() {
   ) async {
     final db = await openDb(tester);
     await tester.pumpWidget(
-      app(db, MealsScreen(now: day, pickImage: (_) async => null)),
+      app(db, MealsScreen(now: day, pickImage: () async => null)),
     );
     await tester.pump();
     await tester.tap(find.byKey(const Key('meal_add_photo')));

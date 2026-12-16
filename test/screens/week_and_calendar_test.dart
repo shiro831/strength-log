@@ -145,4 +145,45 @@ void main() {
     expect(find.text('脚'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('week strip shows planned days (today onward) with body parts', (
+    tester,
+  ) async {
+    final sessions = [ses(DateTime(2025, 12, 15, 9))];
+    final planned = {
+      DateTime(2025, 12, 16): [MuscleGroup.legs], // past, not trained: hidden
+      DateTime(2025, 12, 18): [MuscleGroup.back],
+      DateTime(2025, 12, 20): [MuscleGroup.chest, MuscleGroup.arms],
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: StreakCard(
+              stats: TrainingStats.from(sessions, now),
+              t: const Strings(true),
+              now: now,
+              planned: planned,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('week_planned_icon')), findsNWidgets(2));
+    expect(find.byKey(const Key('week_muscle_18')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('week_muscle_18')),
+        matching: find.textContaining('背'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('week_day_1')),
+        matching: find.byKey(const Key('week_planned_icon')),
+      ),
+      findsNothing,
+    );
+  });
 }

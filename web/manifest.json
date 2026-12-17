@@ -1,11 +1,11 @@
 {
-    "name": "flutter_app",
-    "short_name": "flutter_app",
+    "name": "WinMyDay: Workout & Food Log",
+    "short_name": "WinMyDay",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F1F7FC",
     "theme_color": "#0284C7",
-    "description": "A new Flutter project.",
+    "description": "Workout and food log",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

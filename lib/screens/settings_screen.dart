@@ -451,7 +451,7 @@ class SettingsScreen extends StatelessWidget {
     final json = db.exportBackup();
     final d = DateTime.now();
     final name =
-        'strength-log-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
+        'winmyday-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
     if (fileIoSupported) {
       await downloadTextFile(name, json);
       if (context.mounted) {
@@ -479,7 +479,7 @@ class SettingsScreen extends StatelessWidget {
     );
     final d = DateTime.now();
     final name =
-        'strength-log-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.xlsx';
+        'winmyday-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.xlsx';
     await downloadBytesFile(
       name,
       bytes,

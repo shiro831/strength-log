@@ -64,13 +64,19 @@ class TodayScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          'Strength Log',
-          style: const TextStyle(
+        const Text(
+          'WinMyDay',
+          key: Key('app_title'),
+          style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
             color: AppTheme.textDark,
           ),
+        ),
+        const Text(
+          'Workout & Food Log',
+          key: Key('app_subtitle'),
+          style: TextStyle(fontSize: 13, color: AppTheme.textMedium),
         ),
         const SizedBox(height: 16),
         StreakCard(

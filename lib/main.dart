@@ -53,7 +53,7 @@ class FitFlowApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'FitFlow',
+        title: 'WinMyDay: Workout & Food Log',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         // Pin the locale to Japanese. The bundled Noto Sans CJK JP has `locl`

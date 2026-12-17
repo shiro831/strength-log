@@ -64,20 +64,7 @@ class TodayScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'WinMyDay',
-          key: Key('app_title'),
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.textDark,
-          ),
-        ),
-        const Text(
-          'Workout & Food Log',
-          key: Key('app_subtitle'),
-          style: TextStyle(fontSize: 13, color: AppTheme.textMedium),
-        ),
+        TitleBanner(ja: s.isJa, now: DateTime.now()),
         const SizedBox(height: 16),
         StreakCard(
           stats: stats,
@@ -408,6 +395,76 @@ class SessionTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One-line gradient banner: app name, a short tagline and today's date.
+class TitleBanner extends StatelessWidget {
+  const TitleBanner({super.key, required this.ja, required this.now});
+
+  final bool ja;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('app_title_banner'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppTheme.primary, Color(0xFF0EA5A5), AppTheme.successGreen],
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          const Text(
+            'WinMyDay',
+            key: Key('app_title'),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              ja ? '今日も、勝つ一日に。' : 'Make today a win.',
+              key: const Key('app_tagline'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.22),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              formatDateShort(now, ja),
+              key: const Key('app_date'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

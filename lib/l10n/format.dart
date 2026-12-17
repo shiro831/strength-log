@@ -26,6 +26,12 @@ String formatDate(DateTime d, bool ja, {bool withYear = false}) {
   return '$wd, ${_moEn[d.month - 1]} ${d.day}${withYear ? ', ${d.year}' : ''}';
 }
 
+/// Compact date for tight spots: `12/17(水)` / `Wed 12/17`.
+String formatDateShort(DateTime d, bool ja) {
+  final wd = (ja ? _wdJa : _wdEn)[d.weekday - 1];
+  return ja ? '${d.month}/${d.day}($wd)' : '$wd ${d.month}/${d.day}';
+}
+
 String formatTime(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 

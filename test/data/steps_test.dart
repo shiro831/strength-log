@@ -76,4 +76,23 @@ void main() {
     await db.importBackup(json, replace: true);
     expect(db.allSteps(), {DateTime(2025, 6, 12): 4000});
   });
+
+  test('goal: set, clear, and round-trip through the backup', () async {
+    expect(db.stepsGoal, isNull);
+    await db.setStepsGoal(8000);
+    expect(db.stepsGoal, 8000);
+    final json = db.exportBackup();
+    await db.setStepsGoal(null);
+    expect(db.stepsGoal, isNull);
+    await db.importBackup(json, replace: false);
+    expect(db.stepsGoal, 8000);
+    // an older backup without a goal leaves it alone on merge...
+    await db.setStepsGoal(5000);
+    final noGoal = (db.exportBackup()).replaceAll('"stepsGoal": 5000,', '');
+    await db.importBackup(noGoal, replace: false);
+    expect(db.stepsGoal, 5000);
+    // ...and clears it on replace
+    await db.importBackup(noGoal, replace: true);
+    expect(db.stepsGoal, isNull);
+  });
 }

@@ -14,6 +14,7 @@ import '../theme/app_theme.dart';
 import 'history_calendar.dart';
 import 'progress_screen.dart';
 import 'routines_screen.dart';
+import 'steps_card.dart';
 import 'today_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -106,6 +107,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
         muscles: dayMuscleGroups(all, defs),
         planned: {for (final d in db.plannedDays()) d.date: d.groups},
         futureMonths: 3,
+        steps: db.allSteps(),
+        stepsGoal: db.stepsGoal,
+        onEditSteps: (d) => showStepsDialog(context, db, t, day: d),
         onEditDay: (d) => _editPlan(context, db, t, d),
         onMoveDay: (from, to) => _movePlan(context, db, t, from, to),
         t: t,

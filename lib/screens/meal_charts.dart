@@ -874,7 +874,7 @@ TrendData buildTrend({
 }
 
 /// A tick step so that four steps cover [max].
-double _niceStep(double max, {int intervals = 4}) {
+double niceStep(double max, {int intervals = 4}) {
   if (max <= 0) return 1;
   final raw = max / intervals;
   final mag = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
@@ -991,8 +991,8 @@ class _MealTrendSectionState extends State<MealTrendSection> {
         ],
       40.0,
     ].reduce(math.max);
-    final kStep = _niceStep(maxKcal * 1.03);
-    final gStep = _niceStep(maxG * 1.03);
+    final kStep = niceStep(maxKcal * 1.03);
+    final gStep = niceStep(maxG * 1.03);
     final kTop = kStep * 4;
     final gTop = gStep * 4;
 

@@ -239,6 +239,21 @@ class AppDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Daily step goal, or null when none is set.
+  int? get stepsGoal {
+    final v = int.tryParse(_kv.get('steps_goal') ?? '');
+    return (v == null || v <= 0) ? null : v;
+  }
+
+  Future<void> setStepsGoal(int? goal) async {
+    if (goal == null || goal <= 0) {
+      await _kv.delete('steps_goal');
+    } else {
+      await _kv.put('steps_goal', '$goal');
+    }
+    notifyListeners();
+  }
+
   Future<void> _writeSteps(Map<DateTime, int> all) async {
     if (all.isEmpty) {
       await _kv.delete('steps');
@@ -508,6 +523,7 @@ class AppDatabase extends ChangeNotifier {
       'restOverrides': {for (final k in _rest.keys) k as String: _rest.get(k)},
       'meals': allMeals().map((m) => m.toJson()).toList(),
       'steps': {for (final e in allSteps().entries) _dayKey(e.key): e.value},
+      if (stepsGoal != null) 'stepsGoal': stepsGoal,
       'mealPresets': mealPresets().map((p) => p.toJson()).toList(),
       'plan': {
         if (trainingPlan != null) 'training': trainingPlan!.toJson(),
@@ -576,6 +592,8 @@ class AppDatabase extends ChangeNotifier {
     final steps = root['steps'] is Map
         ? _parseSteps(root['steps'])
         : null; // absent in older backups
+    final goalRaw = root['stepsGoal'];
+    final stepsGoalIn = goalRaw is num && goalRaw > 0 ? goalRaw.toInt() : null;
     final rest = <String, int>{};
     final restRaw = root['restOverrides'];
     if (restRaw is Map) {
@@ -638,6 +656,11 @@ class AppDatabase extends ChangeNotifier {
       await _writeSteps(replace ? steps : {...allSteps(), ...steps});
     } else if (replace) {
       await _kv.delete('steps');
+    }
+    if (stepsGoalIn != null) {
+      await _kv.put('steps_goal', '$stepsGoalIn');
+    } else if (replace) {
+      await _kv.delete('steps_goal');
     }
     if (newSettings != null && replace) await saveSettings(newSettings);
     if (presets != null) {

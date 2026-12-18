@@ -4,6 +4,7 @@ import '../data/models/taxonomy.dart';
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 import 'muscle_label.dart';
+import 'steps_card.dart' show compactSteps, formatSteps;
 
 /// Month calendar (weeks run Monday..Sunday) with a flame on every day that
 /// has a finished workout and today highlighted. Tapping a trained day
@@ -23,7 +24,20 @@ class HistoryCalendar extends StatefulWidget {
     this.onMoveDay,
     this.futureMonths = 0,
     this.now,
+    this.steps = const {},
+    this.stepsGoal,
+    this.onEditSteps,
   });
+
+  /// Hand-entered step counts per day, shown under the day.
+  final Map<DateTime, int> steps;
+
+  /// Days at or above this are drawn in green.
+  final int? stepsGoal;
+
+  /// Called to edit a day's steps: tapping a past day without a workout, or
+  /// long-pressing any day up to today. Null = steps are display-only.
+  final ValueChanged<DateTime>? onEditSteps;
 
   /// First day of the month shown; the owner keeps it so that the list below
   /// can follow the calendar.
@@ -82,6 +96,13 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     final monthCount = widget.trainedDays
         .where((d) => d.year == _month.year && d.month == _month.month)
         .length;
+    final stepVals = [
+      for (final e in widget.steps.entries)
+        if (e.key.year == _month.year && e.key.month == _month.month) e.value,
+    ];
+    final stepsAvg = stepVals.isEmpty
+        ? null
+        : (stepVals.reduce((a, b) => a + b) / stepVals.length).round();
     final lastMonth = DateTime(
       today.year,
       today.month + widget.futureMonths,
@@ -115,7 +136,10 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                       ),
                     ),
                     Text(
-                      t.tr('トレーニング $monthCount日', '$monthCount workout days'),
+                      t.tr(
+                        'トレーニング $monthCount日${stepsAvg == null ? '' : ' ・ 歩数平均 ${formatSteps(stepsAvg)}'}',
+                        '$monthCount workout days${stepsAvg == null ? '' : ' · avg ${formatSteps(stepsAvg)} steps'}',
+                      ),
                       key: const Key('cal_count'),
                       style: const TextStyle(
                         fontSize: 11,
@@ -158,6 +182,21 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                   ),
               ],
             ),
+          if (widget.steps.isNotEmpty || widget.onEditSteps != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.tr(
+                  '日付の下の数字は歩数(緑は目標達成)。長押しで歩数を入力',
+                  'Numbers under days are steps (green = goal). Long-press to enter steps',
+                ),
+                key: const Key('cal_steps_hint'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppTheme.textMedium,
+                ),
+              ),
+            ),
           if (widget.onEditDay != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -179,7 +218,8 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
   }
 
   Widget _cell(int day, int daysInMonth, DateTime today) {
-    if (day < 1 || day > daysInMonth) return const SizedBox(height: 54);
+    final cellH = widget.steps.isEmpty ? 54.0 : 68.0;
+    if (day < 1 || day > daysInMonth) return SizedBox(height: cellH);
     final date = DateTime(_month.year, _month.month, day);
     final trained = widget.trainedDays.contains(date);
     final plannedGroups = trained ? null : widget.planned[date];
@@ -187,6 +227,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     final isToday = date == today;
     final isSel = widget.selected == date;
     final future = date.isAfter(today);
+    final stepVal = widget.steps[date];
     final cell = GestureDetector(
       key: Key('cal_day_$day'),
       behavior: HitTestBehavior.opaque,
@@ -194,9 +235,14 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
           ? () => widget.onSelect(isSel ? null : date)
           : (widget.onEditDay != null && !date.isBefore(today)
                 ? () => widget.onEditDay!(date)
-                : null),
+                : (widget.onEditSteps != null && date.isBefore(today)
+                      ? () => widget.onEditSteps!(date)
+                      : null)),
+      onLongPress: widget.onEditSteps != null && !future
+          ? () => widget.onEditSteps!(date)
+          : null,
       child: SizedBox(
-        height: 54,
+        height: cellH,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -262,6 +308,27 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                   groups: plannedGroups,
                   ja: widget.t.ja,
                 ),
+              ),
+            if (widget.steps.isNotEmpty)
+              SizedBox(
+                height: 13,
+                child: stepVal == null
+                    ? null
+                    : Text(
+                        compactSteps(stepVal),
+                        key: Key('cal_steps_$day'),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              widget.stepsGoal != null &&
+                                  stepVal >= widget.stepsGoal!
+                              ? AppTheme.successGreen
+                              : AppTheme.primary,
+                        ),
+                      ),
               ),
           ],
         ),

@@ -29,12 +29,14 @@ class ImportSummary {
   final int bodyWeights;
   final int customExercises;
   final int meals;
+  final int steps;
   const ImportSummary({
     required this.sessions,
     required this.routines,
     required this.bodyWeights,
     required this.customExercises,
     this.meals = 0,
+    this.steps = 0,
   });
 }
 
@@ -193,6 +195,59 @@ class AppDatabase extends ChangeNotifier {
   Future<void> deleteBodyWeight(String id) async {
     await _bodyWeights.delete(id);
     notifyListeners();
+  }
+
+  // ------------------------------------------------------------------ steps
+
+  static String _dayKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  /// Hand-entered daily step counts, keyed by calendar day (time dropped).
+  Map<DateTime, int> allSteps() => _parseSteps(_kv.get('steps'));
+
+  static Map<DateTime, int> _parseSteps(Object? raw) {
+    final out = <DateTime, int>{};
+    try {
+      final m = raw is String ? jsonDecode(raw) : raw;
+      if (m is Map) {
+        m.forEach((k, v) {
+          final d = DateTime.tryParse('$k');
+          if (d != null && v is num && v > 0) {
+            out[DateTime(d.year, d.month, d.day)] = v.toInt();
+          }
+        });
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  int? stepsOn(DateTime day) =>
+      allSteps()[DateTime(day.year, day.month, day.day)];
+
+  /// Stores [steps] for [day]; null or 0 removes the entry.
+  Future<void> setSteps(DateTime day, int? steps) async {
+    final all = allSteps();
+    final k = DateTime(day.year, day.month, day.day);
+    if (steps == null || steps <= 0) {
+      all.remove(k);
+    } else {
+      all[k] = steps;
+    }
+    await _writeSteps(all);
+    notifyListeners();
+  }
+
+  Future<void> _writeSteps(Map<DateTime, int> all) async {
+    if (all.isEmpty) {
+      await _kv.delete('steps');
+      return;
+    }
+    await _kv.put(
+      'steps',
+      jsonEncode({for (final e in all.entries) _dayKey(e.key): e.value}),
+    );
   }
 
   // ------------------------------------------------------------------ meals
@@ -452,6 +507,7 @@ class AppDatabase extends ChangeNotifier {
       'customExercises': customExercises().map((e) => e.toJson()).toList(),
       'restOverrides': {for (final k in _rest.keys) k as String: _rest.get(k)},
       'meals': allMeals().map((m) => m.toJson()).toList(),
+      'steps': {for (final e in allSteps().entries) _dayKey(e.key): e.value},
       'mealPresets': mealPresets().map((p) => p.toJson()).toList(),
       'plan': {
         if (trainingPlan != null) 'training': trainingPlan!.toJson(),
@@ -517,6 +573,9 @@ class AppDatabase extends ChangeNotifier {
         throw BackupException('Backup is corrupt in "settings": $e');
       }
     }
+    final steps = root['steps'] is Map
+        ? _parseSteps(root['steps'])
+        : null; // absent in older backups
     final rest = <String, int>{};
     final restRaw = root['restOverrides'];
     if (restRaw is Map) {
@@ -575,6 +634,11 @@ class AppDatabase extends ChangeNotifier {
     });
     await _rest.putAll(rest);
     await _meals.putAll({for (final m in meals) m.id: jsonEncode(m.toJson())});
+    if (steps != null) {
+      await _writeSteps(replace ? steps : {...allSteps(), ...steps});
+    } else if (replace) {
+      await _kv.delete('steps');
+    }
     if (newSettings != null && replace) await saveSettings(newSettings);
     if (presets != null) {
       final byId = replace
@@ -615,6 +679,7 @@ class AppDatabase extends ChangeNotifier {
       bodyWeights: weights.length,
       customExercises: custom.length,
       meals: meals.length,
+      steps: steps?.length ?? 0,
     );
   }
 

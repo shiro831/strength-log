@@ -25,6 +25,7 @@ Uint8List buildTrainingWorkbook({
   required List<WorkoutSession> sessions,
   required Map<String, ExerciseDef> exercises,
   required List<BodyWeightEntry> bodyWeights,
+  Map<DateTime, int> steps = const {},
   required AppSettings settings,
 }) {
   final ja = settings.isJa;
@@ -131,5 +132,14 @@ Uint8List buildTrainingWorkbook({
       ],
       widths: [12, 14, 14],
     ),
+    if (steps.isNotEmpty)
+      XSheet(
+        tr('歩数', 'Steps'),
+        [tr('日付', 'Date'), tr('歩数', 'Steps')],
+        [
+          for (final k in (steps.keys.toList()..sort())) [_d(k), steps[k]],
+        ],
+        widths: [12, 12],
+      ),
   ]);
 }

@@ -15,6 +15,7 @@ import 'active_session_screen.dart';
 import '../data/training_stats.dart';
 import 'history_screen.dart';
 import 'meals_screen.dart';
+import 'steps_card.dart';
 import 'streak_card.dart';
 import '../data/companion.dart';
 import 'companion_card.dart';
@@ -74,6 +75,8 @@ class TodayScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         MealsHomeCard(db: db, t: t),
+        const SizedBox(height: 16),
+        StepsCard(db: db, t: t),
         const SizedBox(height: 16),
         CompanionCard(
           state: CompanionState.from(

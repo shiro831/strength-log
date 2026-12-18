@@ -475,6 +475,7 @@ class SettingsScreen extends StatelessWidget {
       sessions: db.finishedSessions(),
       exercises: db.exerciseMap(),
       bodyWeights: db.allBodyWeights(),
+      steps: db.allSteps(),
       settings: db.settings,
     );
     final d = DateTime.now();
@@ -631,10 +632,11 @@ class SettingsScreen extends StatelessWidget {
           content: Text(
             t.tr(
               '読み込みました: トレーニング${r.sessions}件 / ルーティン${r.routines}件 / '
-                  '体重${r.bodyWeights}件 / 食事${r.meals}件 / 自作種目${r.customExercises}件',
+                  '体重${r.bodyWeights}件 / 食事${r.meals}件 / 歩数${r.steps}日分 / '
+                  '自作種目${r.customExercises}件',
               'Imported: ${r.sessions} workouts / ${r.routines} routines / '
                   '${r.bodyWeights} weights / ${r.meals} meals / '
-                  '${r.customExercises} custom exercises',
+                  '${r.steps} step days / ${r.customExercises} custom exercises',
             ),
           ),
           backgroundColor: AppTheme.successGreen,

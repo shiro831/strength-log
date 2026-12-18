@@ -50,6 +50,8 @@ void main() {
         activity: 'active',
       ),
     );
+    await db.setSteps(DateTime(2025, 3, 3), 8421);
+    await db.setSteps(DateTime(2025, 3, 4), 12034);
     final start = DateTime(2025, 3, 3, 18);
     await db.saveSession(
       WorkoutSession(
@@ -210,6 +212,7 @@ void main() {
     expect(s.bodyWeights, 2);
     expect(s.customExercises, 1);
     expect(s.meals, 2);
+    expect(s.steps, 2);
 
     final after = db.exportBackup();
     expect(stable(after), stable(before));
@@ -227,6 +230,8 @@ void main() {
     expect(db.trainingPlan!.blockedWeekdays, [3, 7]);
     expect(db.nutritionGoal!.protein, 160);
     expect(db.allBodyWeights().first.bodyFatPercent, anyOf(15.5, isNull));
+    expect(db.stepsOn(DateTime(2025, 3, 3)), 8421);
+    expect(db.stepsOn(DateTime(2025, 3, 4, 23, 59)), 12034);
   });
 
   test('importing the same file twice (merge) does not duplicate', () async {
